@@ -56,7 +56,7 @@ final class SeoPolicyTest extends TestCase
             'url' => 'https://attacker.test/', 'token' => 'private-sentinel'], $urls, false);
         $response = $seo->apply(new Response('', 200, ['Content-Type' => 'text/html; charset=UTF-8']));
         self::assertSame(
-            'https://canonical.example.test/board/threads/konu-42/page-2',
+            'https://canonical.example.test/board/threads/konu.42/page-2',
             $seo->view()['canonical']
         );
         self::assertStringNotContainsString('attacker', (string) $response->headers->get('Link'));

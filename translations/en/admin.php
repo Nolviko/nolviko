@@ -231,7 +231,6 @@ return [
     'admin.bans.lift' => 'Lift',
     'admin.bans.range' => '{first} to {last}',
     'admin.registration.title' => 'Registration',
-    'admin.registration.mode' => 'Mode',
     'admin.registration.mode_open' => 'Open: new accounts are active at once',
     'admin.registration.mode_verify' => 'Email confirmation: new accounts are active after confirming their '
         . 'address',
@@ -240,20 +239,11 @@ return [
     'admin.registration.mode_closed' => 'Closed: no new accounts',
     'admin.registration.honeypot' => 'Hidden bot trap field',
     'admin.registration.honeypot_on' => 'On',
-    'admin.registration.min_time' => 'Minimum time to fill in the form',
-    'admin.registration.seconds' => '{seconds, plural, one {# second} other {# seconds}}',
-    'admin.registration.challenge' => 'Question on the form',
     'admin.registration.challenge_none' => 'None',
     'admin.registration.challenge_question' => 'A small sum, built in (no outside service)',
-    'admin.registration.network_limit' => 'Limit per network',
-    'admin.registration.network_every' => 'One new account every '
-        . '{seconds, plural, one {# second} other {# seconds}}',
-    'admin.registration.network_off' => 'Off',
     'admin.registration.third_party' => 'Outside services',
     'admin.registration.third_party_none' => 'None: registration sends no data to other companies.',
     'admin.registration.queue' => 'Accounts waiting for approval',
-    'admin.registration.change' => 'Change these settings in config/local.php (section registration); a settings '
-        . 'screen follows later.',
     'admin.audit.title' => 'Audit log',
     'admin.audit.family' => 'Kind',
     'admin.audit.family_all' => 'All',
@@ -678,12 +668,24 @@ return [
     'admin.site.pinned' => 'Set in config/local.php; change it there.',
     'admin.site.secrets_note' => 'Database access, secrets and SMTP server access stay in config/local.php and '
         . 'are never editable in the browser.',
-    'admin.site.edit_link' => 'Change these in Site settings',
     'admin.site.mode' => '{mode, select, open {Open: accounts work at once} verify {Email confirmation '
         . 'required} approval {Administrator approval required} closed {Closed: no new accounts} other {{mode}}}',
+    'admin.site.logo' => 'Site logo',
+    'admin.site.logo_remove' => 'Remove the logo and show the site name',
+    'admin.site.logo_hint' => 'Replaces the letter and the site name in the header. PNG, JPEG, GIF or WebP, up to '
+        . '{width}x{height} pixels and {kb} KB; shown at 300x200 at most (150x56 on phones). A '
+        . 'wide image of about 300x80 looks best.',
+    'admin.site.logo_invalid' => 'Upload a PNG, JPEG, GIF or WebP logo of at most {width}x{height} pixels and {kb} KB.',
+    'admin.site.field.members_guest_list' => 'Guests can see the member list',
+    'admin.site.field.members_guest_online' => 'Guests can see who is online',
     'admin.site.field.site_name' => 'Site name',
     'admin.site.field.site_description' => 'Short description',
-    'admin.site.field.registration_mode' => 'Registration',
+    'admin.site.field.registration_mode' => 'Registration mode',
+    'admin.site.field.registration_ip_interval_seconds' => 'Seconds between sign-ups from one network',
+    'admin.site.hint.registration_ip_interval_seconds' => 'One new account per network in this time (0 turns it off, '
+        . 'default 120, up to 86400).',
+    'admin.site.hint.registration_mode' => 'Approval: new accounts wait in the moderation queue after confirming '
+        . 'their address.',
     'admin.site.field.registration_min_seconds' => 'Minimum time to fill in the sign-up form (seconds)',
     'admin.site.field.mail_from_address' => 'Sender address of forum emails',
     'admin.site.field.mail_from_name' => 'Sender name of forum emails',

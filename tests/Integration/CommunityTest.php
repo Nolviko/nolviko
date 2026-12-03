@@ -446,7 +446,7 @@ final class CommunityTest extends TestCase
         $this->db->transactional(fn(): bool => $mail->deliver($lease, $guard));
         self::assertCount(1, $messages->sent);
         self::assertStringContainsString(
-            'https://forum.example.test/subdir/community/notifications',
+            'https://forum.example.test/subdir/account/alerts',
             $messages->sent[0]->text
         );
         self::assertStringNotContainsString('Discussion', $messages->sent[0]->text);

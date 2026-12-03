@@ -153,6 +153,12 @@ final class Kernel
             return null;
         }
 
+        // No route: the extension's own page may allow search engines (SeoMetadata::publicPage()).
+        $this->seo?->bind(
+            [],
+            $this->router,
+            $request->cookies->has(NativeSession::COOKIE) || $request->cookies->has(AuthSession::REMEMBER_COOKIE),
+        );
         foreach ($this->notFound as $answer) {
             try {
                 $response = $answer($request);

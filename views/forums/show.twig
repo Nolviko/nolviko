@@ -1,6 +1,6 @@
 {# Forum page (M03.11; design "Forum: konu listesi"). Context: title (forum title), canonical (first page), indexable
    (false on cursor pages), threads (list of ThreadRowView: title, url, sticky, locked, moved, lastPostAt, authorName,
-   lastPosterName, status, unread), newer, older (keyset page URLs or null), index_url, new_thread_url (null when not
+   lastPosterName, status, unread), newer, older (keyset page URLs or null), new_thread_url (null when not
    allowed), mark_read_url (null for guests), csrf_field, csrf_token, trail (readable parents: title, url|null),
    feed_url (this forum's Atom feed), subforums (readable child forums on the first page: title, url); rows also carry `replies` (2026-11-07)
    and `views`, `prefix` (label, class) (2026-11-08). #}
@@ -8,7 +8,7 @@
 
 {% set meta_description = description|default(null) ?: title %}
 {% if seo.origin|default(null) %}
-{% set crumbs = [{'@type': 'ListItem', position: 1, name: t('forums.show.back'), item: seo.origin ~ index_url}] %}
+{% set crumbs = [{'@type': 'ListItem', position: 1, name: t('forums.show.back'), item: seo.origin ~ forum_home_url}] %}
 {% for step in trail|default([]) %}{% if step.url %}{% set crumbs = crumbs|merge([{'@type': 'ListItem', position: crumbs|length + 1, name: step.title, item: seo.origin ~ step.url}]) %}{% endif %}{% endfor %}
 {% set crumbs = crumbs|merge([{'@type': 'ListItem', position: crumbs|length + 1, name: title}]) %}
 {% set structured_data = [{'@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs}] %}
@@ -21,7 +21,7 @@
 {% endblock %}
 
 {% block content %}
-<nav class="crumb" aria-label="{{ t('core.nav.breadcrumb') }}"><a href="{{ index_url|safe_url }}">{{ t('forums.show.back') }}</a>{% for step in trail|default([]) %}<span aria-hidden="true">/</span>{% if step.url %}<a href="{{ step.url|safe_url }}"><bdi>{{ step.title }}</bdi></a>{% else %}<span><bdi>{{ step.title }}</bdi></span>{% endif %}{% endfor %}<span aria-hidden="true">/</span><span aria-current="page"><bdi>{{ title }}</bdi></span></nav>
+<nav class="crumb" aria-label="{{ t('core.nav.breadcrumb') }}"><a href="{{ forum_home_url|safe_url }}">{{ t('forums.show.back') }}</a>{% for step in trail|default([]) %}<span aria-hidden="true">/</span>{% if step.url %}<a href="{{ step.url|safe_url }}"><bdi>{{ step.title }}</bdi></a>{% else %}<span><bdi>{{ step.title }}</bdi></span>{% endif %}{% endfor %}<span aria-hidden="true">/</span><span aria-current="page"><bdi>{{ title }}</bdi></span></nav>
 <div class="head-row">
 <div class="stack"><h1 dir="auto">{{ title }}</h1>
 {% if description|default(null) %}<p class="lead" dir="auto">{{ description }}</p>{% endif %}</div>

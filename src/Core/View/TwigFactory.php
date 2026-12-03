@@ -56,6 +56,7 @@ final class TwigFactory
         ?Closure $site = null,
         ?Closure $censored = null,
         ?Closure $adminNotices = null,
+        ?string $homeUrl = null,
     ): TwigRenderer {
         $releaseId = ReleaseId::fromFile($root . '/config/release.php');
         $chain = ThemeChain::resolve($themesDirectory ?? $root . '/themes', $activeTheme);
@@ -109,12 +110,13 @@ final class TwigFactory
         $slots ??= new ThemeSlots();
         // The main menu after extension filters (API 1.4.0); the default items are listed in the layout.
         $menuSlots = $slots;
+        $twig->addFunction(new TwigFunction('forum_icon', static fn(int $id): string => $menuSlots->forumIcon($id)));
         $twig->addFunction(new TwigFunction('main_menu', static fn(array $items): array => $menuSlots->menu($items)));
         $renderer = new TwigRenderer($twig, $renderCache, $renderIdentity, $nonce, $slots, $seo);
         $twig->addExtension(new ThemeViewExtension($slots, $themeSelection ?? [
             'css' => ThemeTokens::css([]), 'assets' => [], 'appearance' => 'system',
             'hash' => $cacheIdentity ?? 'default', 'preview' => false,
-        ], $nonce, $appearanceUrl, $renderer->fragment(...), $forumUrl, $viewer, $site, $adminNotices));
+        ], $nonce, $appearanceUrl, $renderer->fragment(...), $forumUrl, $viewer, $site, $adminNotices, $homeUrl));
 
         return $renderer;
     }

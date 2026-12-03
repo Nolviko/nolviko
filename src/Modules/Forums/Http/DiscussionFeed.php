@@ -60,6 +60,7 @@ final readonly class DiscussionFeed
         array $forums,
         ?int $userId = null,
         ?array $tag = null,
+        string $home = CoreRoutes::HOME,
     ): Response {
         $token = $request->query->get('after');
         $after = is_string($token) ? ThreadCursor::decode($token) : null;
@@ -85,7 +86,7 @@ final readonly class DiscussionFeed
                 : new DateTimeImmutable('now', new DateTimeZone('UTC'));
             $unread = array_fill_keys($this->reads->unreadAcross($userId, $threads, $now), true);
         }
-        $home = $tag === null ? $this->urls->generate(CoreRoutes::HOME)
+        $home = $tag === null ? $this->urls->generate($home)
             : $this->urls->generate(CoreRoutes::TAG_SHOW, ['tag' => $tag['slug']]);
         $avatars = $this->community?->avatars(
             array_values(array_filter(array_map(static fn(ThreadListItem $item): ?int => $item->lastPosterId, $items))),

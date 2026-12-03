@@ -192,7 +192,6 @@ final class SearchHandler implements RouteHandler
             'author_name' => $shownAuthor,
             'title' => $this->translator->translate('search.title'),
             'action' => $this->urls->generate(CoreRoutes::SEARCH),
-            'index_url' => $this->urls->generate(CoreRoutes::HOME),
             'query' => $query?->text ?? '',
             'filters' => $filters->query(),
             'searched' => $query !== null && $error === null,

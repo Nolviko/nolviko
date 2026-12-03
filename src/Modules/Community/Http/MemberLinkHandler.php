@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * `/members?name=` (2026-11-08): where an @mention links to. It leads to the member's profile page, which applies
+ * `/members/find?name=` (2026-11-08): where an @mention links to. It leads to the member's profile page, which applies
  * the profile's own visibility; an unknown name is a 404.
  */
 final readonly class MemberLinkHandler implements RouteHandler
@@ -37,7 +37,7 @@ final readonly class MemberLinkHandler implements RouteHandler
         }
 
         return InstallerPage::redirect(
-            $this->urls->generate(CoreRoutes::COMMUNITY, ['section' => 'profile']) . '?user=' . $user->id,
+            $this->urls->generate(CoreRoutes::MEMBER_ID, ['user' => (string) $user->id]),
         );
     }
 }

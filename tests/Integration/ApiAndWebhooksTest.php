@@ -137,7 +137,7 @@ final class ApiAndWebhooksTest extends TestCase
         $thread = $get(CoreRoutes::API_THREAD, ['thread' => (string) $public])['data'];
         // The canonical `/threads/{slug}-{id}` address (2026-11-14).
         $slug = (string) $this->connection->fetchOne('SELECT slug FROM threads WHERE id = ?', [$public]);
-        $canonical = 'https://forum.example/threads/' . $slug . '-' . $public;
+        $canonical = 'https://forum.example/threads/' . $slug . '.' . $public . '/';
         self::assertSame($canonical, $thread['url']);
         self::assertStringContainsString('<strong>Hi</strong>', $thread['posts'][0]['html']);
         self::assertSame('*', $api->handle(Request::create('/api'), ['_route' => CoreRoutes::API_FORUMS])

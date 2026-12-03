@@ -41,10 +41,14 @@ final class FrontControllerTest extends TestCase
     public function testOldForumsAddressRedirectsToTheHomeBoardIndex(): void
     {
         // The board index is served at / (2026-11-07); /forums stays as a permanent redirect for old links.
-        $response = $this->site->respond(Request::create('/forums'));
+        foreach (['/forums', '/forums/'] as $path) {
+            $response = $this->site->respond(Request::create($path));
 
-        self::assertSame(Response::HTTP_MOVED_PERMANENTLY, $response->getStatusCode());
-        self::assertSame('/', $response->headers->get('Location'));
+            self::assertSame(Response::HTTP_MOVED_PERMANENTLY, $response->getStatusCode());
+            self::assertSame('/', $response->headers->get('Location'));
+            // An extension may move the board there later (API 1.5.0), so browsers must not keep the redirect.
+            self::assertStringContainsString('no-cache', (string) $response->headers->get('Cache-Control'));
+        }
     }
 
     public function testPlainPageIsTranslatedHtml(): void
@@ -239,6 +243,14 @@ final class FrontControllerTest extends TestCase
                 CoreRoutes::ADMIN_TASKS,
                 CoreRoutes::ADMIN_CACHE,
                 CoreRoutes::COMMUNITY,
+                CoreRoutes::MEMBERS,
+                CoreRoutes::MEMBER_SHOW,
+                CoreRoutes::MEMBER_ID,
+                CoreRoutes::ONLINE,
+                CoreRoutes::ACCOUNT_DETAILS,
+                CoreRoutes::ALERTS,
+                CoreRoutes::BOOKMARKS,
+                CoreRoutes::FORUM_ID,
                 CoreRoutes::COMMUNITY_MEDIA,
                 CoreRoutes::LOGIN,
                 CoreRoutes::APPEARANCE,

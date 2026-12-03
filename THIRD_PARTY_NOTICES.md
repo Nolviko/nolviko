@@ -17,15 +17,15 @@ Project-owned code is Apache-2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE). T
 | symfony/event-dispatcher | v7.4.17 | MIT | [LICENSE](docs/licenses/runtime/symfony/event-dispatcher/LICENSE) |
 | symfony/event-dispatcher-contracts | v3.7.1 | MIT | [LICENSE](docs/licenses/runtime/symfony/event-dispatcher-contracts/LICENSE) |
 | symfony/http-foundation | v7.4.23 | MIT | [LICENSE](docs/licenses/runtime/symfony/http-foundation/LICENSE) |
-| symfony/mailer | v7.4.22 | MIT | [LICENSE](docs/licenses/runtime/symfony/mailer/LICENSE) |
+| symfony/mailer | v7.4.24 | MIT | [LICENSE](docs/licenses/runtime/symfony/mailer/LICENSE) |
 | symfony/mime | v7.4.22 | MIT | [LICENSE](docs/licenses/runtime/symfony/mime/LICENSE) |
 | symfony/polyfill-ctype | v1.37.0 | MIT | [LICENSE](docs/licenses/runtime/symfony/polyfill-ctype/LICENSE) |
 | symfony/polyfill-mbstring | v1.43.3 | MIT | [LICENSE](docs/licenses/runtime/symfony/polyfill-mbstring/LICENSE) |
-| symfony/routing | v7.4.23 | MIT | [LICENSE](docs/licenses/runtime/symfony/routing/LICENSE) |
+| symfony/routing | v7.4.24 | MIT | [LICENSE](docs/licenses/runtime/symfony/routing/LICENSE) |
 | symfony/service-contracts | v3.7.3 | MIT | [LICENSE](docs/licenses/runtime/symfony/service-contracts/LICENSE) |
 | symfony/translation | v7.4.22 | MIT | [LICENSE](docs/licenses/runtime/symfony/translation/LICENSE) |
 | symfony/translation-contracts | v3.7.1 | MIT | [LICENSE](docs/licenses/runtime/symfony/translation-contracts/LICENSE) |
-| twig/twig | v3.30.0 | BSD-3-Clause | [LICENSE](docs/licenses/runtime/twig/twig/LICENSE) |
+| twig/twig | v3.31.1 | BSD-3-Clause | [LICENSE](docs/licenses/runtime/twig/twig/LICENSE) |
 
 The generated Composer autoloader carries its own [MIT notice](docs/licenses/runtime/composer-generated-autoloader/LICENSE). The [runtime SPDX](docs/sbom/runtime.spdx.json) and [notice index](docs/licenses/runtime/INDEX.md) now refer to the actual root application runtime lock. This is not a released full forum or an image-wide SBOM. Preserve upstream texts and BSD-3-Clause endorsement restrictions.
 

@@ -168,7 +168,7 @@ final class ThreadPageTest extends TestCase
         self::assertSame(['BreadcrumbList', 'DiscussionForumPosting'], $types);
         $posting = $data[1];
         self::assertSame('Topic', $posting['headline']);
-        self::assertSame('https://forum.example/threads/topic-' . $thread, $posting['url']);
+        self::assertSame('https://forum.example/threads/topic.' . $thread . '/', $posting['url']);
         self::assertSame('alice', $posting['author']['name']);
         self::assertCount(2, $posting['comment'], 'replies on the page');
         self::assertSame(2, $posting['interactionStatistic']['userInteractionCount']);
@@ -238,13 +238,13 @@ final class ThreadPageTest extends TestCase
         $first = $this->get($thread, null, null);
         $third = $this->get($thread, 3, null);
         $thirdHtml = (string) $third->getContent();
-        $base = '/threads/topic-' . $thread;
+        $base = '/threads/topic.' . $thread . '/';
 
         self::assertSame(Response::HTTP_OK, $first->getStatusCode());
         self::assertStringContainsString('<link rel="canonical" href="' . $base . '">', (string) $first->getContent());
-        self::assertStringContainsString('<link rel="canonical" href="' . $base . '/page-3">', $thirdHtml);
+        self::assertStringContainsString('<link rel="canonical" href="' . $base . 'page-3">', $thirdHtml);
         self::assertStringContainsString('<title>Topic – page 3</title>', (string) $third->getContent());
-        self::assertStringContainsString('rel="prev" href="' . $base . '/page-2"', (string) $third->getContent());
+        self::assertStringContainsString('rel="prev" href="' . $base . 'page-2"', (string) $third->getContent());
         self::assertStringContainsString('aria-current="page">3</li>', (string) $third->getContent());
         self::assertSame(10, substr_count((string) $third->getContent(), '<article id="post-'));
         // Post numbers are places in the thread (2026-11-14): page 3 of ten per page starts at #21.
@@ -263,7 +263,7 @@ final class ThreadPageTest extends TestCase
         self::assertSame([Response::HTTP_MOVED_PERMANENTLY, $base], [$idOnly->getStatusCode(),
             $idOnly->headers->get('Location')]);
         $renamed = $this->get($thread, 3, null, extra: ['slug' => 'old-title'], query: 'utm=x');
-        self::assertSame([Response::HTTP_MOVED_PERMANENTLY, $base . '/page-3?utm=x'], [$renamed->getStatusCode(),
+        self::assertSame([Response::HTTP_MOVED_PERMANENTLY, $base . 'page-3?utm=x'], [$renamed->getStatusCode(),
             $renamed->headers->get('Location')]);
         $this->connection->update('threads', ['status' => 'hidden'], ['id' => $thread]);
         $hidden = $this->get($thread, null, $this->alice, extra: ['slug' => null]);
@@ -297,7 +297,7 @@ final class ThreadPageTest extends TestCase
             ->create($this->forum, null, 'Moved', 'moved', self::at(1));
         $this->connection->update('threads', ['moved_to_thread_id' => $thread], ['id' => $stub]);
         $redirect = $this->get($stub, null, null);
-        self::assertSame([Response::HTTP_MOVED_PERMANENTLY, '/threads/topic-' . $thread], [
+        self::assertSame([Response::HTTP_MOVED_PERMANENTLY, '/threads/topic.' . $thread . '/'], [
             $redirect->getStatusCode(),
             $redirect->headers->get('Location'),
         ]);

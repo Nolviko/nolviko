@@ -346,7 +346,7 @@ final class CreateReplyTest extends TestCase
         $slug = $this->connection->fetchOne('SELECT slug FROM threads WHERE id = ?', [$this->thread]);
         $post = $this->connection->fetchOne('SELECT last_post_id FROM threads WHERE id = ?', [$this->thread]);
         self::assertSame(
-            '/threads/' . $slug . '-' . $this->thread . '#post-' . $post,
+            '/threads/' . $slug . '.' . $this->thread . '/#post-' . $post,
             $first->headers->get('Location'),
         );
         self::assertSame($first->headers->get('Location'), $second->headers->get('Location'));
@@ -373,7 +373,7 @@ final class CreateReplyTest extends TestCase
         $onFirstPage = $handler->handle($first, $parameters)->headers->get('Location');
         $onSecondPage = $handler->handle($next, $parameters)->headers->get('Location');
 
-        self::assertMatchesRegularExpression('~^/threads/[^/]+#post-\d+$~', (string) $onFirstPage);
+        self::assertMatchesRegularExpression('~^/threads/[^/]+/#post-\d+$~', (string) $onFirstPage);
         self::assertMatchesRegularExpression('~^/threads/[^/]+/page-2#post-\d+$~', (string) $onSecondPage);
         self::assertSame($onFirstPage, $handler->handle($first, $parameters)->headers->get('Location'));
         self::assertSame(3, $this->postCount());

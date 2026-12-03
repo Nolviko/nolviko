@@ -104,7 +104,7 @@ final class RoutePatternsTest extends TestCase
         self::assertSame('a, b', $meta['keywords']);
         self::assertNull($meta['image'], 'only http(s) images');
         self::assertTrue($meta['noindex']);
-        self::assertSame('https://forum.example/threads/merhaba-5', $meta['canonical']);
+        self::assertSame('https://forum.example/threads/merhaba.5/', $meta['canonical']);
         self::assertSame('noindex, nofollow, noarchive', $seo->apply(new Response('ok'))->headers->get('X-Robots-Tag'));
         $page = SeoMetadata::page(['_route' => CoreRoutes::THREAD_PAGE, 'thread' => '5']);
         self::assertSame(['thread', 'thread:5'], $page);

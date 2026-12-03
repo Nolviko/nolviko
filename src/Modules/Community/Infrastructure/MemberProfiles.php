@@ -95,8 +95,9 @@ final class MemberProfiles
         string $name = '',
         string $sort = '',
         int $offset = 0,
+        bool $guestAllowed = false,
     ): array {
-        if (!$subject->allows('user.directory.view') || !$subject->allows('user.profile.view')) {
+        if ((!$guestAllowed && !$subject->allows('user.directory.view')) || !$subject->allows('user.profile.view')) {
             throw new RegistrationRejected(['community_denied']);
         }
 

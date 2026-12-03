@@ -111,7 +111,7 @@ final class ThreadPageHandler implements RouteHandler
         }
 
         // One address per page (2026-11-14): the id-only form, a changed title's old slug and `page-1` all answer
-        // 301 with `/threads/{slug}-{id}[/page-N]`, the query string kept. Only after the read and status checks,
+        // 301 with `/threads/{slug}.{id}/[/page-N]`, the query string kept. Only after the read and status checks,
         // so a hidden thread's title never leaks through a redirect. Since 2026-11-15 an extension may move thread
         // addresses to a pattern without the slug: then the thread route itself matches without one, and that is
         // the canonical form (no redirect loop).
@@ -156,7 +156,11 @@ final class ThreadPageHandler implements RouteHandler
             && ($window <= 0 || $now < $item->post->createdAt->getTimestamp() + $window * 60));
         $avatars = [];
         $profiles = [];
-        $profile = $this->urls->generate(CoreRoutes::COMMUNITY, ['section' => 'profile']);
+        $names = [];
+
+        foreach ($paged as $item) {
+            $names[$item->post->id] = $item->authorName;
+        }
 
         foreach ($extras as $postId => $extra) {
             if (!empty($extra['avatar'])) {
@@ -166,7 +170,10 @@ final class ThreadPageHandler implements RouteHandler
                 );
             }
             if (!empty($extra['profile_id'])) {
-                $profiles[$postId] = $profile . '?user=' . (int) $extra['profile_id'];
+                $profiles[$postId] = isset($names[$postId]) ? $this->urls->generate(
+                    CoreRoutes::MEMBER_SHOW,
+                    ['slug' => CreateThread::slug($names[$postId]), 'user' => (string) $extra['profile_id']],
+                ) : $this->urls->generate(CoreRoutes::MEMBER_ID, ['user' => (string) $extra['profile_id']]);
             }
         }
 
@@ -268,7 +275,6 @@ final class ThreadPageHandler implements RouteHandler
             'next' => $page < $pages ? $this->pageUrl($thread, $page + 1) : null,
             'reply_url' => $replyUrl,
             'reply_total' => $thread->replyCount,
-            'forum_home_url' => $this->urls->generate(CoreRoutes::HOME),
             'labels' => $this->taxonomy === null ? null : array_merge(
                 $this->taxonomy->forThreads([$thread->id])[$thread->id] ?? ['prefix' => null, 'tags' => []],
                 ['manage_url' => $subject->allows(ModerateContent::MODERATE, $thread->forumId)
@@ -349,7 +355,7 @@ final class ThreadPageHandler implements RouteHandler
 
     /**
      * The URL of a thread page: page 1 has no page segment. With the slug it is the canonical
-     * `/threads/{slug}-{id}`; without (moved-thread targets, redirects after a form) the `/threads/{id}` form,
+     * `/threads/{slug}.{id}/`; without (moved-thread targets, redirects after a form) the `/threads/{id}` form,
      * which answers 301 with the canonical one.
      */
     public static function url(UrlGenerator $urls, int $threadId, int $page, ?string $slug = null): string

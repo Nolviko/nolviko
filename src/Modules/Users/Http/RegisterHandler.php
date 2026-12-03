@@ -6,6 +6,8 @@ namespace Nolviko\Modules\Users\Http;
 
 use Closure;
 use Nolviko\Core\Config\RegistrationRules;
+use Nolviko\Core\Extensions\BeforeHooks;
+use Nolviko\Core\Extensions\RegistrationInput;
 use Nolviko\Core\Http\InstallerPage;
 use Nolviko\Core\Http\RouteHandler;
 use Nolviko\Core\Locale\MessageTranslator;
@@ -59,6 +61,7 @@ final class RegisterHandler implements RouteHandler
         private readonly RegistrationChallenge $challenge = new NoChallenge(),
         ?Closure $clock = null,
         private readonly ?Closure $external = null,
+        private readonly ?BeforeHooks $hooks = null,
     ) {
         $this->clock = $clock ?? static fn(): int => time();
     }
@@ -116,6 +119,18 @@ final class RegisterHandler implements RouteHandler
             );
         }
 
+        $denied = $this->hooks?->registration(new RegistrationInput(
+            $field('username'),
+            $field('email'),
+            (string) $request->getClientIp(),
+        ));
+
+        if ($denied !== null) {
+            $status = Response::HTTP_UNPROCESSABLE_ENTITY;
+
+            return $this->form($field('username'), $field('email'), [$denied], $status, input: $input);
+        }
+
         try {
             $this->registration->register(
                 $field('username'),
@@ -163,7 +178,9 @@ final class RegisterHandler implements RouteHandler
 
         foreach ($diagnostics as $diagnostic) {
             [$id, $field] = explode(':', $diagnostic, 2) + [1 => ''];
-            $errors[] = $this->translator->translate('diagnostics.' . $id, ['field' => $field] + $parameters);
+            // A refusal of an extension names its own key (with dots); core diagnostics have none.
+            $key = str_contains($id, '.') ? $id : 'diagnostics.' . $id;
+            $errors[] = $this->translator->translate($key, ['field' => $field] + $parameters);
         }
 
         $this->session?->set(self::SHOWN_AT, ($this->clock)());

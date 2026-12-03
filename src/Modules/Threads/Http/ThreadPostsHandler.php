@@ -163,6 +163,8 @@ final readonly class ThreadPostsHandler implements RouteHandler
             return (int) $value;
         }
 
-        return preg_match('~/threads/([1-9][0-9]{0,17})(?:[/?#]|$)~', $value, $match) === 1 ? (int) $match[1] : null;
+        $pattern = '~/threads/(?:[a-z0-9-]+[.-])?([1-9][0-9]{0,17})(?:[/?#]|$)~';
+
+        return preg_match($pattern, $value, $match) === 1 ? (int) $match[1] : null;
     }
 }

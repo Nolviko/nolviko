@@ -19,18 +19,18 @@ final class RoutePatterns
     /** Route => [required variables, optional variables]. */
     public const ROUTES = [
         CoreRoutes::THREAD_SHOW => [['thread'], ['slug']],
-        CoreRoutes::FORUM_SHOW => [['forum'], []],
+        CoreRoutes::FORUM_SHOW => [['forum'], ['slug']],
         CoreRoutes::TAG_SHOW => [['tag'], []],
         CoreRoutes::GALLERY_ALBUM => [['album'], []],
         CoreRoutes::GALLERY_ITEM => [['item'], []],
     ];
 
     private const DEFAULT_WORDS = [
-        CoreRoutes::THREAD_SHOW => 'threads',
-        CoreRoutes::FORUM_SHOW => 'forums',
-        CoreRoutes::TAG_SHOW => 'tags',
-        CoreRoutes::GALLERY_ALBUM => 'gallery',
-        CoreRoutes::GALLERY_ITEM => 'gallery',
+        CoreRoutes::THREAD_SHOW => ['threads'],
+        CoreRoutes::FORUM_SHOW => ['forums'],
+        CoreRoutes::TAG_SHOW => ['tags'],
+        CoreRoutes::GALLERY_ALBUM => ['media', 'gallery'],
+        CoreRoutes::GALLERY_ITEM => ['media', 'gallery'],
     ];
 
     private const MAX_ALIASES = 8;
@@ -86,7 +86,7 @@ final class RoutePatterns
             }
             self::check($route, $pattern['path'], $used);
             $word = self::firstSegment($pattern['path']);
-            if (isset($words[$word]) && $word !== self::DEFAULT_WORDS[$route]) {
+            if (isset($words[$word]) && !in_array($word, self::DEFAULT_WORDS[$route], true)) {
                 throw new InvalidArgumentException('route_pattern_word:' . $route);
             }
             $words[$word] = true;
@@ -110,14 +110,15 @@ final class RoutePatterns
             }
 
             $suffix = $definition->name === CoreRoutes::THREAD_PAGE ? '/page-{page}' : '';
-            $new = $paths[$route]['path'] . $suffix;
+            $join = static fn(string $path): string => $suffix === '' ? $path : rtrim($path, '/') . $suffix;
+            $new = $join($paths[$route]['path']);
             $result[] = self::copy($definition, $definition->name, $new);
             if (!str_contains($new, '{slug}') && isset($definition->requirements['slug'])) {
                 $dropped[$definition->name] = ['slug'];
             }
 
             $old = array_values(array_unique(array_diff(
-                [...array_map(static fn(string $path): string => $path . $suffix, $paths[$route]['aliases']),
+                [...array_map($join, $paths[$route]['aliases']),
                     $definition->path],
                 [$new],
             )));
@@ -142,7 +143,13 @@ final class RoutePatterns
      */
     public static function conflicts(array $definitions, array $samples): array
     {
-        $router = new Router(CompiledRoutes::compile($definitions));
+        $dropped = [];
+        foreach ($definitions as $definition) {
+            if ($definition->name === CoreRoutes::FORUM_SHOW && !str_contains($definition->path, '{slug}')) {
+                $dropped[$definition->name] = ['slug'];
+            }
+        }
+        $router = new Router(CompiledRoutes::compile($definitions), dropped: $dropped);
         $conflicts = [];
         foreach ($definitions as $definition) {
             $variables = self::variables($definition->path);
@@ -152,6 +159,8 @@ final class RoutePatterns
             }
             $values = $samples[$definition->name] ?? ($definition->name === CoreRoutes::THREAD_PAGE
                 ? ($samples[CoreRoutes::THREAD_SHOW] ?? []) + ['page' => '2'] : []);
+            // A forum sample from an extension written before ADR-043 has no slug.
+            $values += in_array('slug', $variables, true) ? ['slug' => 'sample'] : [];
             try {
                 $path = $router->generate($definition->name, array_intersect_key($values, array_flip($variables)));
                 $request = Request::create($path, $definition->methods[0]);
@@ -175,13 +184,13 @@ final class RoutePatterns
         $word = self::firstSegment($path);
         $rest = (string) preg_replace('/\{[a-z][a-z0-9_]*\}/', '', $path);
         if (
-            strlen($path) > 120 || preg_match('~^/[a-z0-9][a-z0-9-]{0,39}(?:/[a-z0-9{}_-]+)*$~D', $path) !== 1
+            strlen($path) > 120 || preg_match('~^/[a-z0-9][a-z0-9-]{0,39}(?:/[a-z0-9{}._-]+)*/?$~D', $path) !== 1
             || str_contains($rest, '{') || str_contains($rest, '}') || str_contains($path, '}{')
         ) {
             throw new InvalidArgumentException('route_pattern_syntax:' . $route);
         }
         // A route may keep its own default word (e.g. /threads/...); any other word of a core route is taken.
-        if (!$alias && isset($used[$word]) && $word !== self::DEFAULT_WORDS[$route]) {
+        if (!$alias && isset($used[$word]) && !in_array($word, self::DEFAULT_WORDS[$route], true)) {
             throw new InvalidArgumentException('route_pattern_word:' . $route);
         }
         sort($variables);

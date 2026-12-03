@@ -40,6 +40,7 @@ final readonly class Sitemaps
         private UrlGenerator $urls,
         private ?Closure $clock = null,
         private array $rules = [],
+        private bool $boardPage = false,
     ) {
     }
 
@@ -275,6 +276,9 @@ final readonly class Sitemaps
             throw new RuntimeException('seo_sitemap_forum_capacity');
         }
         $entries = [['url' => $this->requiredUrl(CoreRoutes::HOME), 'modified' => null]];
+        if ($this->boardPage) {
+            $entries[] = ['url' => $this->requiredUrl(CoreRoutes::FORUM_INDEX), 'modified' => null];
+        }
         $rules = $this->rules();
         foreach ($scope->forumIds as $forum) {
             if ($rules !== null && (!$rules->forums || $rules->excludesForum((int) $forum))) {
@@ -298,7 +302,7 @@ final readonly class Sitemaps
 
         // Extra addresses from extensions (2026-11-15): only on this site's own origin.
         $origin = $this->site->origin();
-        foreach (array_slice($rules?->extraUrls ?? [], 0, 1000) as $url) {
+        foreach (array_slice($rules?->extraUrls ?? [], 0, 10000) as $url) {
             if ($origin !== null && is_string($url) && str_starts_with($url, $origin . '/') && strlen($url) <= 2000) {
                 $entries[] = ['url' => $url, 'modified' => null];
             }
@@ -306,9 +310,10 @@ final readonly class Sitemaps
         return $version === $this->version() ? self::urlset($entries) : null;
     }
 
-    /** The first rules an enabled extension gives (2026-11-15); a failing extension changes nothing. */
+    /** The rules of every enabled extension together (2026-12-03); a failing extension changes nothing. */
     private function rules(): ?SitemapRules
     {
+        $merged = null;
         foreach ($this->rules as $rules) {
             try {
                 $result = $rules();
@@ -316,11 +321,11 @@ final readonly class Sitemaps
                 continue;
             }
             if ($result instanceof SitemapRules) {
-                return $result;
+                $merged = $merged?->with($result) ?? $result;
             }
         }
 
-        return null;
+        return $merged;
     }
 
     public function collect(): void

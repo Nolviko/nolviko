@@ -24,6 +24,7 @@ final class ThemeViewExtension extends AbstractExtension implements GlobalsInter
         private readonly ?Closure $viewer = null,
         private readonly ?Closure $site = null,
         private readonly ?Closure $adminNotices = null,
+        private readonly ?string $homeUrl = null,
     ) {
     }
 
@@ -48,7 +49,10 @@ final class ThemeViewExtension extends AbstractExtension implements GlobalsInter
                 $scripts .= '<script nonce="' . $nonce . '">' . $body . '</script>';
             }
         }
-        return ['forum_home_url' => $this->forumUrl,
+        // The board index is not the home page while an extension provides that (2026-12-03).
+        // `index_url` was a variable of the forum and search pages up to rc.2; theme overrides may still print it.
+        return ['index_url' => $this->forumUrl, 'forum_home_url' => $this->forumUrl,
+            'site_home_url' => $this->homeUrl ?? $this->forumUrl,
             'theme_mode' => $this->selection['appearance'],
             'theme_build' => $this->selection['hash'],
             'theme_preview' => $this->selection['preview'], 'theme_styles' => new SafeHtml($css),
@@ -65,7 +69,8 @@ final class ThemeViewExtension extends AbstractExtension implements GlobalsInter
     private function site(): array
     {
         $site = ['name' => '', 'description' => '', 'announcement' => '', 'gallery' => 'off', 'post_images' => 'off',
-            'images_per_post' => ''];
+            'images_per_post' => '', 'logo' => '', 'logo_width' => '', 'logo_height' => '', 'members' => '',
+            'online' => ''];
 
         if ($this->site === null) {
             return $site;

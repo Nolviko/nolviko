@@ -89,12 +89,12 @@ final class BetaCompatibilityTest extends TestCase
         );
         try {
             $seo->bind(['_route' => CoreRoutes::THREAD_SHOW, 'slug' => 'a', 'thread' => '41'], $urls, false);
-            self::assertStringContainsString('/threads/a-41', $views->render('forums/index.twig', ['title'
+            self::assertStringContainsString('/threads/a.41/', $views->render('forums/index.twig', ['title'
                 => 'same']));
             $seo->bind(['_route' => CoreRoutes::THREAD_SHOW, 'slug' => 'b', 'thread' => '42'], $urls, false);
             $html = $views->render('forums/index.twig', ['title' => 'same']);
-            self::assertStringContainsString('/threads/b-42', $html);
-            self::assertStringNotContainsString('/threads/a-41', $html);
+            self::assertStringContainsString('/threads/b.42/', $html);
+            self::assertStringNotContainsString('/threads/a.41/', $html);
         } finally {
             $root->remove();
         }

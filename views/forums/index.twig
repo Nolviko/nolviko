@@ -30,7 +30,7 @@
 {% else %}
 <li class="forum-depth-{{ forum.depth }} frow{{ forum.depth > 1 ? ' frow-sub' : '' }}">
 <div class="frow-name">
-<span class="ftile" aria-hidden="true">{{ forum.title|first }}</span>
+{% set icon = forum_icon(forum.id) %}{% if icon %}<img class="ftile-image" src="{{ icon|safe_url }}" width="56" height="56" alt="" loading="lazy">{% else %}<span class="ftile" aria-hidden="true">{{ forum.title|first }}</span>{% endif %}
 <div class="frow-text">{% if forum.depth == 0 %}<h2>{% else %}<h3>{% endif %}<a href="{{ forum.url|safe_url }}"><bdi>{{ forum.title }}</bdi></a>{% if forum.depth == 0 %}</h2>{% else %}</h3>{% endif %}
 {% if forum.description|default(null) %}<p class="meta" dir="auto">{{ forum.description }}</p>{% endif %}
 {% if forum.subforums|default([]) is not empty %}<p class="meta subforum-links"><span>{{ t('forums.index.subforums') }}</span> {% for child in forum.subforums %}<a href="{{ child.url|safe_url }}"><bdi>{{ child.title }}</bdi></a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}</div>

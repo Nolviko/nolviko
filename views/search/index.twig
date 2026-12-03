@@ -2,7 +2,7 @@
 {% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 {% block content %}
 <h1>{{ title }}</h1>
-<nav class="crumb" aria-label="{{ t('core.nav.breadcrumb') }}"><a href="{{ index_url|safe_url }}">{{ t('forums.show.back') }}</a></nav>
+<nav class="crumb" aria-label="{{ t('core.nav.breadcrumb') }}"><a href="{{ forum_home_url|safe_url }}">{{ t('forums.show.back') }}</a></nav>
 <form class="card search-form" method="get" action="{{ action|safe_url }}" role="search" aria-label="{{ t('search.title') }}">
 <p><label for="search-query">{{ t('search.query') }}</label>
 <input id="search-query" type="search" name="q" required maxlength="120" value="{{ query }}"

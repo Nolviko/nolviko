@@ -34,6 +34,14 @@ final class PackageUpdates
         'nolviko/captcha' => 'Nolviko/extension-captcha',
         'nolviko/menu' => 'Nolviko/extension-menu',
         'nolviko/pages' => 'Nolviko/extension-pages',
+        'nolviko/forum_icons' => 'Nolviko/extension-forum-icons',
+        'nolviko/antispam' => 'Nolviko/extension-antispam',
+        'nolviko/similar' => 'Nolviko/extension-similar',
+        'nolviko/cookies' => 'Nolviko/extension-cookies',
+        'nolviko/portal' => 'Nolviko/extension-portal',
+        'nolviko/newsletter' => 'Nolviko/extension-newsletter',
+        'nolviko/points' => 'Nolviko/extension-points',
+        'nolviko/resources' => 'Nolviko/extension-resources',
     ];
 
     public const OFFICIAL_THEMES = ['lumen' => 'Nolviko/theme-lumen', 'kolaj' => 'Nolviko/theme-kolaj'];

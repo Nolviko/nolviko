@@ -35,7 +35,8 @@ final class PathPolicy
     }
 
     /**
-     * The one canonical form of a well-formed raw path: ASCII lowercase, no trailing slash except `/`.
+     * The slashless canonical form of a well-formed raw path: ASCII lowercase, no trailing slash except `/`. The
+     * router also tries it with a trailing slash (content pages, ADR-043).
      */
     public static function canonical(string $rawPath): string
     {

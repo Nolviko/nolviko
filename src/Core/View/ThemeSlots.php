@@ -28,6 +28,7 @@ final class ThemeSlots
         'layout.content.after' => [1, [], null], 'layout.body.end' => [1, [], null],
         'forum.row.after' => [1, ['position'], null], 'forum.thread.after' => [1, ['position'], null],
         'thread.post.after' => [1, ['position'], null], 'thread.posts.after' => [1, [], null],
+        'thread.related' => [1, ['thread'], null], 'user.profile.after' => [1, ['user'], null],
     ];
 
     private const MENU_ITEMS = 40;
@@ -39,6 +40,12 @@ final class ThemeSlots
 
     /** @var array<string, Closure> Provider ID => main-menu filter, in run order. */
     private array $menus = [];
+
+    /** @var list<Closure> Sources of forum images (extension API 1.5.0). */
+    private array $forumIcons = [];
+
+    /** @var array<int, string>|null */
+    private ?array $icons = null;
 
     public function __construct(private readonly ?Closure $authorize = null)
     {
@@ -77,6 +84,35 @@ final class ThemeSlots
     public function hasUncacheableProviders(): bool
     {
         return $this->uncacheable !== [];
+    }
+
+    public function addForumIcons(Closure $source): void
+    {
+        $this->forumIcons[] = $source;
+    }
+
+    /** The image of a forum, or '' for the letter tile. Only addresses on this site. */
+    public function forumIcon(int $forum): string
+    {
+        if ($this->icons === null) {
+            $this->icons = [];
+
+            foreach ($this->forumIcons as $source) {
+                try {
+                    $icons = $source();
+                } catch (Throwable) {
+                    continue;
+                }
+
+                foreach (is_array($icons) ? $icons : [] as $id => $url) {
+                    if (is_int($id) && is_string($url) && preg_match('~^/(?![/\\\\])[^\s"<>]{1,500}$~D', $url) === 1) {
+                        $this->icons[$id] ??= $url;
+                    }
+                }
+            }
+        }
+
+        return $this->icons[$forum] ?? '';
     }
 
     public function addMenu(string $providerId, Closure $filter): void
@@ -150,6 +186,12 @@ final class ThemeSlots
         }
         ViewContext::assert($context);
         if (isset($context['position']) && (!is_int($context['position']) || $context['position'] < 1)) {
+            throw new TemplateException('theme_slot_context_invalid');
+        }
+        if (isset($context['thread']) && (!is_int($context['thread']) || $context['thread'] < 1)) {
+            throw new TemplateException('theme_slot_context_invalid');
+        }
+        if (isset($context['user']) && (!is_int($context['user']) || $context['user'] < 1)) {
             throw new TemplateException('theme_slot_context_invalid');
         }
         if (isset($context['forums']) && (!is_array($context['forums']) || !array_is_list($context['forums']))) {

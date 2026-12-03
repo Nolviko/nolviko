@@ -31,7 +31,7 @@ final class RouteDefinitionTest extends TestCase
             ['Thread.show', '/threads', ['GET'], [], 'route_name_invalid'],
             ['thread..show', '/threads', ['GET'], [], 'route_name_invalid'],
             ['thread.show', '/Threads/{id}', ['GET'], $id, 'route_path_invalid'],
-            ['thread.show', '/threads/{id}/', ['GET'], $id, 'route_path_invalid'],
+            ['thread.show', '/threads/{id}//', ['GET'], $id, 'route_path_invalid'],
             ['thread.show', 'threads/{id}', ['GET'], $id, 'route_path_invalid'],
             ['thread.show', '/threads//{id}', ['GET'], $id, 'route_path_invalid'],
             ['thread.show', '/threads/{id}', ['GET'], [], 'route_requirements_mismatch'],

@@ -10,6 +10,7 @@ use Nolviko\Core\Container\ContainerBuilder;
 use Nolviko\Core\Container\Lazy;
 use Nolviko\Core\Database\ExtensionSqlGuard;
 use Nolviko\Core\Http\CspNonce;
+use Nolviko\Core\Routing\CoreRoutes;
 use Nolviko\Core\Routing\RouteDefinition;
 use Nolviko\Core\View\ThemeSlots;
 use Nolviko\Modules\Permissions\Domain\PermissionDefinition;
@@ -17,6 +18,10 @@ use Nolviko\Modules\Permissions\Domain\PermissionDefinition;
 /** Restricted additive registration surface; declarations must match manifest ownership and core route guards. */
 final readonly class ExtensionContext
 {
+    /** First address parts an extension's short path may never use: folders and prefixes of the installation. */
+    private const FOLDERS = ['admin', 'api', 'app', 'assets', 'build', 'config', 'docker', 'docs', 'ext', 'extensions',
+        'media', 'page', 'public', 'src', 'storage', 'tests', 'themes', 'tools', 'translations', 'vendor', 'views'];
+
     public function __construct(
         private ExtensionManifest $manifest,
         private ContainerBuilder $services,
@@ -82,7 +87,8 @@ final readonly class ExtensionContext
         // built before the change.
         $owned = str_replace('_', '-', $this->manifest->id) . '/';
         if (
-            !(str_starts_with($route->path, '/ext/' . $owned) || str_starts_with($route->path, '/extensions/' . $owned))
+            !(str_starts_with($route->path, '/ext/' . $owned) || str_starts_with($route->path, '/extensions/' . $owned)
+                || $this->shortPath($route->path))
             || !in_array($route->name, $this->manifest->data['routes'] ?? [], true)
             || !in_array($permission, $this->manifest->data['permissions'] ?? [], true)
             || isset($this->registry->routes[$route->name])
@@ -112,6 +118,17 @@ final readonly class ExtensionContext
     public function beforePosting(Closure $hook): void
     {
         $this->registry->before->add($this->manifest->id, $hook);
+    }
+
+    /**
+     * Checks a registration form before the account is created (API 1.5.0), e.g. against a spam service. The hook
+     * returns a HookDecision; a refusal names one of the extension's own translation keys.
+     *
+     * @param Closure(RegistrationInput): HookDecision $hook
+     */
+    public function beforeRegistration(Closure $hook): void
+    {
+        $this->registry->before->addRegistration($this->manifest->id, $hook);
     }
 
     public function afterCommit(string $event, Closure $handler): void
@@ -321,6 +338,68 @@ final readonly class ExtensionContext
             throw new ExtensionFailure('extension_hook_duplicate');
         }
         $this->registry->challenges[$serviceId] = $this->manifest->id;
+    }
+
+    /**
+     * Images for forums on the board index, in place of the letter tile (API 1.5.0, 2026-12-02): forum ID => address
+     * on this site. Called once per request at most; a failing source leaves the letters.
+     *
+     * @param Closure(): array<int, string> $icons
+     */
+    public function forumIcons(Closure $icons): void
+    {
+        if (isset($this->registry->forumIcons[$this->manifest->id])) {
+            throw new ExtensionFailure('extension_hook_duplicate');
+        }
+        $this->registry->forumIcons[$this->manifest->id] = $icons;
+    }
+
+    /**
+     * Small piece of background work, called at the end of every background run (API 1.5.0, 2026-12-03); it gets an
+     * ExtensionTask and should return within its deadline. The container may not exist there, so lazy() services
+     * are not available. A failure is logged and the next run calls it again.
+     *
+     * @param Closure(ExtensionTask): void $task
+     */
+    public function task(Closure $task): void
+    {
+        if (isset($this->registry->tasks[$this->manifest->id])) {
+            throw new ExtensionFailure('extension_hook_duplicate');
+        }
+        $this->registry->tasks[$this->manifest->id] = [$this->manifest->tablePrefix(), $task];
+    }
+
+    /**
+     * Provides the site's home page in place of the board index, which moves to `/forums/` (API 1.5.0, 2026-12-03).
+     * The closure takes the Request and returns a Response; null or a failure shows the board index at `/` for that
+     * request. Only one extension may do this, so register it only while the administrator has switched it on.
+     */
+    public function homePage(Closure $page): void
+    {
+        if ($this->registry->homePage !== null) {
+            throw new ExtensionFailure('extension_hook_duplicate');
+        }
+        $this->registry->homePage = [$this->manifest->id, $page];
+    }
+
+    /**
+     * Public pages of an official extension may live directly under its name (`/resources/...`, API 1.5.0,
+     * 2026-12-03), unless core or a folder of the installation uses that first part.
+     */
+    private function shortPath(string $path): bool
+    {
+        [$vendor, $name] = explode('/', $this->manifest->id, 2);
+        $segment = str_replace('_', '-', $name);
+        if ($vendor !== 'nolviko' || !str_starts_with($path, '/' . $segment . '/')) {
+            return false;
+        }
+        foreach (CoreRoutes::definitions() as $route) {
+            if (explode('/', $route->path)[1] === $segment) {
+                return false;
+            }
+        }
+
+        return !in_array($segment, self::FOLDERS, true);
     }
 
     private function owned(string $id): void

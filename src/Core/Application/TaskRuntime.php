@@ -10,6 +10,7 @@ use Nolviko\Core\Cache\CacheFactory;
 use Nolviko\Core\Config\Config;
 use Nolviko\Core\Container\ContainerBuilder;
 use Nolviko\Core\Database\ExtensionEvents;
+use Nolviko\Core\Database\ExtensionSqlGuard;
 use Nolviko\Core\Database\OutboxQueue;
 use Nolviko\Core\Database\RateBuckets;
 use Nolviko\Core\Database\VersionCounter;
@@ -17,6 +18,7 @@ use Nolviko\Core\Events\CooperativeTaskRunner;
 use Nolviko\Core\Events\OutboxLease;
 use Nolviko\Core\Extensions\ExtensionBootstrap;
 use Nolviko\Core\Extensions\ExtensionRegistry;
+use Nolviko\Core\Extensions\ExtensionTask;
 use Nolviko\Core\Locale\TranslatorFactory;
 use Nolviko\Core\Mail\MailComposer;
 use Nolviko\Core\Mail\Mailer;
@@ -170,7 +172,10 @@ final class TaskRuntime
 
             return $resolved = new SymfonyMailer(TransportFactory::create($settings, 2), $settings, new NullLogger());
         };
-        $router = RouterFactory::create($root, $storage);
+        $router = RouterFactory::create($root, $storage, forumSlugs: static fn(): array => (new ForumSlugs(
+            static fn(): Connection => $db,
+            (new CacheFactory($storage))->namespace('content'),
+        ))->all());
         $mail = static fn(OutboxLease $lease, Closure $guard): bool => (new CommunityMail(
             $db,
             $mailer(),
@@ -350,6 +355,23 @@ final class TaskRuntime
             }
         }
 
+        $this->extensionTasks($registry, $mailer);
+
         return $result;
+    }
+
+    /** Extension tasks (API 1.5.0, 2026-12-03): at most two seconds each, and one failure never stops the others. */
+    private function extensionTasks(ExtensionRegistry $registry, Closure $mailer): void
+    {
+        foreach ($registry->tasks as $owner => [$prefix, $task]) {
+            $db = ExtensionSqlGuard::connection($this->db, $prefix);
+            try {
+                $task(new ExtensionTask($db, $mailer, $this->config->appUrl ?? '', hrtime(true) + 2_000_000_000));
+            } catch (Throwable $failure) {
+                error_log('nolviko_extension_task_failed ' . $owner . ' ' . $failure::class);
+            } finally {
+                $db->close();
+            }
+        }
     }
 }

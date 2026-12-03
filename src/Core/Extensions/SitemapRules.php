@@ -25,6 +25,18 @@ final readonly class SitemapRules
     ) {
     }
 
+    /** Both rules together: what either leaves out stays out, and both lists of extra addresses are added. */
+    public function with(self $other): self
+    {
+        return new self(
+            array_values(array_unique([...$this->excludedForums, ...$other->excludedForums])),
+            array_values(array_unique([...$this->excludedThreads, ...$other->excludedThreads])),
+            $this->tags && $other->tags,
+            $this->forums && $other->forums,
+            array_values(array_unique([...$this->extraUrls, ...$other->extraUrls])),
+        );
+    }
+
     public function excludesForum(int $forumId): bool
     {
         return in_array($forumId, $this->excludedForums, true);

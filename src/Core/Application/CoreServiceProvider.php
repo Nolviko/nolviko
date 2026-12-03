@@ -174,6 +174,7 @@ use Nolviko\Modules\Forums\Infrastructure\DbalForumIndex;
 use Nolviko\Modules\Forums\Infrastructure\DbalForumRepository;
 use Nolviko\Modules\Forums\Infrastructure\DbalForumTree;
 use Nolviko\Modules\Forums\Infrastructure\ForumExtras;
+use Nolviko\Modules\Forums\Infrastructure\ForumSlugs;
 use Nolviko\Modules\Forums\Infrastructure\ForumSubscriptions;
 use Nolviko\Modules\Gallery\Http\GalleryHandler;
 use Nolviko\Modules\Gallery\Infrastructure\Gallery;
@@ -374,9 +375,20 @@ final class CoreServiceProvider implements ServiceProvider
         );
         $services->factory(
             Router::class,
-            static fn(string $root, string $storage, ExtensionRegistry $extensions): Router
-                => RouterFactory::create($root, $storage, $extensions),
-            [CompositionRoot::ROOT, CompositionRoot::STORAGE, ExtensionRegistry::class],
+            static fn(
+                string $root,
+                string $storage,
+                ExtensionRegistry $extensions,
+                Closure $connection,
+                CacheFactory $caches,
+            ): Router => RouterFactory::create(
+                $root,
+                $storage,
+                $extensions,
+                static fn(): array => (new ForumSlugs($connection, $caches->namespace('content')))->all(),
+            ),
+            [CompositionRoot::ROOT, CompositionRoot::STORAGE, ExtensionRegistry::class, new Lazy(Connection::class),
+                CacheFactory::class],
         );
         $services->factory(
             CacheFactory::class,
@@ -414,6 +426,11 @@ final class CoreServiceProvider implements ServiceProvider
             [Session::class, new Lazy(Connection::class)],
         );
         // beta.18 (G5, ADR-042): smileys, post icons and administrator MyCode; the renderer reads the cached set.
+        $services->factory(
+            SiteImages::class,
+            static fn(string $storage): SiteImages => new SiteImages($storage),
+            [CompositionRoot::STORAGE],
+        );
         $services->factory(
             ContentLibrary::class,
             static fn(Closure $connection, CacheFactory $caches, string $storage, Router $router): ContentLibrary
@@ -576,6 +593,7 @@ final class CoreServiceProvider implements ServiceProvider
                 $site,
                 $urls,
                 rules: $extensions->sitemaps,
+                boardPage: $extensions->homePage !== null,
             ),
             [Connection::class, ForumVisibility::class, PermissionResolver::class, SiteUrl::class, Router::class,
                 ExtensionRegistry::class],
@@ -685,8 +703,17 @@ final class CoreServiceProvider implements ServiceProvider
                 Closure $siteSettings,
                 Closure $adminNotices,
                 Closure $connection,
+                ExtensionRegistry $extensions,
             ): TemplateRenderer {
                 $selection = $presentation->selection();
+                $logo = static function () use ($siteSettings, $urls): array {
+                    $logo = $siteSettings()->logo();
+
+                    return $logo === null ? [] : ['logo' => $urls->generate(
+                        CoreRoutes::SITE_IMAGE,
+                        ['key' => $logo['key'], 'ext' => $logo['ext']],
+                    ), 'logo_width' => (string) $logo['width'], 'logo_height' => (string) $logo['height']];
+                };
                 // Site accent colour (appearance.accent) over the theme's palette; part of the render-cache key.
                 $accent = $request->request === null ? null : $siteSettings()->peek('appearance.accent');
                 $selection['css'] .= ThemeTokens::accent($accent);
@@ -715,6 +742,7 @@ final class CoreServiceProvider implements ServiceProvider
                         $formatter,
                         $urls,
                         $root,
+                        $extensions,
                     ): array {
                         if ($request->request === null || !$selection['cacheable']) {
                             return ['preview' => true];
@@ -723,14 +751,16 @@ final class CoreServiceProvider implements ServiceProvider
                         return ['user' => $subject->userId, 'policy' => $subject->cacheIdentity(),
                             'locale' => $translator->locale(), 'mode' => $selection['appearance'],
                             'zone' => $formatter()->timeZone->getName(), 'format_locale' => $formatter()->locale,
-                            'base' => $urls->generate(CoreRoutes::HOME), 'root' => $root,
+                            'base' => $urls->generate(CoreRoutes::HOME),
+                            'board' => $extensions->boardRoute(), 'root' => $root,
                             'theme' => $selection['hash'], 'accent' => $accent, 'censor' => $censored,
                             'preview' => $selection['preview'],
                             'bypass' => !$selection['cacheable'],
                             'method' => $request->request->getMethod()];
                     },
                     appearanceUrl: $urls->generate(CoreRoutes::APPEARANCE),
-                    forumUrl: $urls->generate(CoreRoutes::HOME),
+                    forumUrl: $urls->generate($extensions->boardRoute()),
+                    homeUrl: $urls->generate(CoreRoutes::HOME),
                     urls: $urls,
                     seo: $seo,
                     viewer: static function () use (
@@ -780,6 +810,11 @@ final class CoreServiceProvider implements ServiceProvider
                     adminNotices: static fn(): array => $adminNotices()->all(),
                     site: static fn(): array => [
                         'name' => $siteSettings()->peek('site.name') ?? '',
+                        ...$logo(),
+                        'members' => $siteSettings()->peek('members.guest_list')
+                            ?? SiteSettings::DEFAULTS['members.guest_list'],
+                        'online' => $siteSettings()->peek('members.guest_online')
+                            ?? SiteSettings::DEFAULTS['members.guest_online'],
                         'description' => $siteSettings()->peek('site.description') ?? '',
                         'announcement' => $siteSettings()->peek('announcement.text') ?? '',
                         // Switches the layout and the editors read (2026-11-14), with their built-in defaults.
@@ -796,7 +831,8 @@ final class CoreServiceProvider implements ServiceProvider
                 new Lazy(LocaleFormatter::class), Router::class, ThemePresentation::class, ThemeSlots::class,
                 CacheFactory::class, new Lazy(RequestSubject::class), ThemeRequest::class, SeoMetadata::class,
                 new Lazy(CommunityNotifications::class), new Lazy(PrivateConversations::class),
-                new Lazy(SiteSettings::class), new Lazy(AdminNotices::class), new Lazy(Connection::class)],
+                new Lazy(SiteSettings::class), new Lazy(AdminNotices::class), new Lazy(Connection::class),
+                ExtensionRegistry::class],
         );
         $services->factory(
             AdminNotices::class,
@@ -1949,6 +1985,8 @@ final class CoreServiceProvider implements ServiceProvider
                 CsrfTokens $csrf,
                 CacheFactory $caches,
                 Closure $connection,
+                ExtensionRegistry $extensions,
+                ErrorReporter $reporter,
             ): ForumIndexHandler => new ForumIndexHandler(
                 $translator,
                 $views,
@@ -1966,6 +2004,8 @@ final class CoreServiceProvider implements ServiceProvider
                             7,
                             30,
                         )),
+                $extensions->homePage[1] ?? null,
+                $reporter,
             ),
             [
                 MessageTranslator::class,
@@ -1979,6 +2019,8 @@ final class CoreServiceProvider implements ServiceProvider
                 CsrfTokens::class,
                 CacheFactory::class,
                 new Lazy(Connection::class),
+                ExtensionRegistry::class,
+                ErrorReporter::class,
             ],
         );
         $services->factory(
@@ -2095,8 +2137,17 @@ final class CoreServiceProvider implements ServiceProvider
                 ReadTracker $reads,
                 Router $router,
                 ErrorResponder $errors,
-            ): ForumReadHandler => new ForumReadHandler($subjects, $visibility, $reads, $router, $errors),
-            [RequestSubject::class, ForumVisibility::class, ReadTracker::class, Router::class, ErrorResponder::class],
+                ExtensionRegistry $extensions,
+            ): ForumReadHandler => new ForumReadHandler(
+                $subjects,
+                $visibility,
+                $reads,
+                $router,
+                $errors,
+                $extensions->boardRoute(),
+            ),
+            [RequestSubject::class, ForumVisibility::class, ReadTracker::class, Router::class, ErrorResponder::class,
+                ExtensionRegistry::class],
         );
         // Roadmap 13, 17, 18 (beta.18).
         $services->factory(
@@ -2629,21 +2680,9 @@ final class CoreServiceProvider implements ServiceProvider
         );
         $services->factory(
             RegistrationRules::class,
-            static function (?Config $config, SiteSettings $site): RegistrationRules {
-                $rules = $config?->registration ?? new RegistrationRules();
-                $mode = $site->get('registration.mode');
-                $seconds = $site->get('registration.min_seconds');
-                $challenge = $site->get('registration.challenge');
-
-                return new RegistrationRules(
-                    $rules->mode === RegistrationRules::VERIFY && $mode !== null ? $mode : $rules->mode,
-                    $rules->minSeconds === RegistrationRules::DEFAULT_MIN_SECONDS && $seconds !== null
-                        ? (int) $seconds : $rules->minSeconds,
-                    $rules->networkSeconds,
-                    $rules->challenge === RegistrationRules::CHALLENGE_NONE && $challenge !== null
-                        ? $challenge : $rules->challenge,
-                );
-            },
+            // config/local.php wins for every setting it sets; the panel's stored values fill the rest (2026-11-29).
+            static fn(?Config $config, SiteSettings $site): RegistrationRules
+                => ($config?->registration ?? new RegistrationRules())->withStored($site->values()),
             [CompositionRoot::CONFIG, SiteSettings::class],
         );
         foreach ([MembersHandler::class => false, MembersHandler::class . '.bulk' => true] as $id => $bulk) {
@@ -2842,6 +2881,7 @@ final class CoreServiceProvider implements ServiceProvider
                 TemplateRenderer $views,
                 Router $router,
                 string $root,
+                string $storage,
             ): SiteSettingsHandler => new SiteSettingsHandler(
                 $settings,
                 $config,
@@ -2853,10 +2893,11 @@ final class CoreServiceProvider implements ServiceProvider
                 $views,
                 $router,
                 TranslatorFactory::supportedLocales($root . '/translations'),
+                new SiteImages($storage),
             ),
             [SiteSettings::class, CompositionRoot::CONFIG, RequestSubject::class, AdminSession::class,
                 CsrfTokens::class, Session::class, MessageTranslator::class, TemplateRenderer::class, Router::class,
-                CompositionRoot::ROOT],
+                CompositionRoot::ROOT, CompositionRoot::STORAGE],
         );
         $services->factory(
             MemberHandler::class,
@@ -2976,12 +3017,40 @@ final class CoreServiceProvider implements ServiceProvider
         $services->factory(
             RegistrationSettingsHandler::class,
             static fn(
+                SiteSettings $settings,
+                ?Config $config,
+                RequestSubject $subjects,
+                AdminSession $admin,
+                CsrfTokens $csrf,
+                Session $session,
                 MessageTranslator $translator,
                 TemplateRenderer $views,
                 RegistrationRules $rules,
                 Router $router,
-            ): RegistrationSettingsHandler => new RegistrationSettingsHandler($translator, $views, $rules, $router),
-            [MessageTranslator::class, TemplateRenderer::class, RegistrationRules::class, Router::class],
+            ): RegistrationSettingsHandler => new RegistrationSettingsHandler(
+                $settings,
+                $config?->registration ?? new RegistrationRules(),
+                $subjects,
+                $admin,
+                $csrf,
+                $session,
+                $translator,
+                $views,
+                $rules,
+                $router,
+            ),
+            [
+                SiteSettings::class,
+                CompositionRoot::CONFIG,
+                RequestSubject::class,
+                AdminSession::class,
+                CsrfTokens::class,
+                Session::class,
+                MessageTranslator::class,
+                TemplateRenderer::class,
+                RegistrationRules::class,
+                Router::class,
+            ],
         );
         $services->factory(
             AccountRegistration::class,
@@ -3328,6 +3397,7 @@ final class CoreServiceProvider implements ServiceProvider
                 }),
                 external: $rules->mode === RegistrationRules::CLOSED ? null
                     : static fn(): array => ExternalAuthHandler::buttons($identityProviders(), $router, $translator),
+                hooks: $extensions->before,
             ),
             [
                 MessageTranslator::class,
@@ -3875,6 +3945,8 @@ final class CoreServiceProvider implements ServiceProvider
                         ? array_keys($builds->memberThemes()) : [],
                         'birthdays' => $settings->get('membership.birthdays_list') !== 'off'
                             || $settings->get('membership.birth_date') === 'on'],
+                    static fn(string $section): bool => $settings->get($section === 'online' ? 'members.guest_online'
+                        : 'members.guest_list') !== 'off',
                 ),
             [MessageTranslator::class, TemplateRenderer::class, RequestSubject::class, MemberProfiles::class,
                 CommunityRead::class, CommunityInteractions::class, CommunityNotifications::class,
@@ -4074,6 +4146,13 @@ final class CoreServiceProvider implements ServiceProvider
                     CoreRoutes::ADMIN_TASKS => $taskAdmin,
                     CoreRoutes::ADMIN_CACHE => $taskAdmin,
                     CoreRoutes::COMMUNITY => $community,
+                    CoreRoutes::MEMBERS => $community,
+                    CoreRoutes::MEMBER_SHOW => $community,
+                    CoreRoutes::MEMBER_ID => $community,
+                    CoreRoutes::ONLINE => $community,
+                    CoreRoutes::ACCOUNT_DETAILS => $community,
+                    CoreRoutes::ALERTS => $community,
+                    CoreRoutes::BOOKMARKS => $community,
                     CoreRoutes::COMMUNITY_MEDIA => $community,
                     CoreRoutes::HOME => $forumIndex,
                     CoreRoutes::INSTALLER_START => $installer,
@@ -4109,6 +4188,7 @@ final class CoreServiceProvider implements ServiceProvider
                     CoreRoutes::LEGACY_URL => $legacy,
                     CoreRoutes::ADMIN_REAUTH => $adminReauth,
                     CoreRoutes::FORUM_INDEX => $forumIndex,
+                    CoreRoutes::FORUM_INDEX_OLD => $forumIndex,
                     CoreRoutes::SEARCH => $search,
                     CoreRoutes::MODERATION_QUEUE => $moderationQueue,
                     CoreRoutes::MODERATION_REPORT => $reportDecision,
@@ -4154,6 +4234,7 @@ final class CoreServiceProvider implements ServiceProvider
                     CoreRoutes::ADMIN_FORUMS => $forumAdmin,
                     CoreRoutes::ADMIN_FORUMS_ACTION => $forumAdminAction,
                     CoreRoutes::FORUM_SHOW => $forumThreads,
+                    CoreRoutes::FORUM_ID => $forumThreads,
                     CoreRoutes::POST_SHOW => $postPermalink,
                     CoreRoutes::POST_REPORT => $postReport,
                     CoreRoutes::THREAD_CREATE => $createThread,

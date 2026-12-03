@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nolviko\Core\Routing;
 
+use Closure;
 use Nolviko\Core\Extensions\ExtensionRegistry;
 
 /**
@@ -12,8 +13,13 @@ use Nolviko\Core\Extensions\ExtensionRegistry;
  */
 final class RouterFactory
 {
-    public static function create(string $root, string $storageDirectory, ?ExtensionRegistry $extensions = null): Router
-    {
+    /** @param (Closure(): array<int, string>)|null $forumSlugs */
+    public static function create(
+        string $root,
+        string $storageDirectory,
+        ?ExtensionRegistry $extensions = null,
+        ?Closure $forumSlugs = null,
+    ): Router {
         $patterns = RoutePatterns::apply(CoreRoutes::definitions(), $extensions?->routePatterns ?? []);
         $definitions = [...$patterns['definitions'], ...($extensions?->definitions() ?? [])];
         $releaseId = ReleaseId::fromFile($root . '/config/release.php') ?? ReleaseId::development($definitions);
@@ -22,6 +28,10 @@ final class RouterFactory
         }
         $cache = new RouteCache(is_dir($storageDirectory) ? $storageDirectory . '/cache/routes' : null);
 
-        return new Router($cache->load($releaseId, $definitions), dropped: $patterns['dropped']);
+        return new Router(
+            $cache->load($releaseId, $definitions),
+            dropped: $patterns['dropped'],
+            forumSlugs: $forumSlugs,
+        );
     }
 }

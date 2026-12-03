@@ -31,6 +31,7 @@ final class ForumReadHandler implements RouteHandler
         private readonly ReadTracker $reads,
         private readonly UrlGenerator $urls,
         private readonly ErrorResponder $errors,
+        private readonly string $board = CoreRoutes::HOME,
     ) {
     }
 
@@ -45,7 +46,7 @@ final class ForumReadHandler implements RouteHandler
         if (($parameters['_route'] ?? null) === CoreRoutes::FORUMS_READ_ALL) {
             $this->reads->markAll($userId, new DateTimeImmutable('now', new DateTimeZone('UTC')));
 
-            return InstallerPage::redirect($this->urls->generate(CoreRoutes::HOME));
+            return InstallerPage::redirect($this->urls->generate($this->board));
         }
 
         $forumId = (int) ($parameters['forum'] ?? 0);

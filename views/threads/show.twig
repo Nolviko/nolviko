@@ -122,4 +122,5 @@
 <script src="{{ asset('embed.js') }}" defer></script>
 <div id="lightbox-labels" hidden data-title="{{ t('core.lightbox.title') }}" data-close="{{ t('core.lightbox.close') }}"></div>
 <script src="{{ asset('lightbox.js') }}" defer></script>
+{{ theme_slot('thread.related', {thread: thread_id}) }}
 {% endblock %}

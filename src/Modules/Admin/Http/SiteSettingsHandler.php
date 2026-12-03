@@ -20,7 +20,10 @@ use Nolviko\Core\Session\CsrfTokens;
 use Nolviko\Core\Session\Session;
 use Nolviko\Core\Settings\SiteSettings;
 use Nolviko\Core\View\TemplateRenderer;
+use Nolviko\Modules\Content\Domain\ContentRejected;
+use Nolviko\Modules\Content\Infrastructure\SiteImages;
 use Nolviko\Modules\Users\Http\RequestSubject;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -31,6 +34,13 @@ use Throwable;
  */
 final readonly class SiteSettingsHandler implements RouteHandler
 {
+    /** Twice the 300x200 display box, so the logo stays sharp on high-density screens. */
+    private const LOGO_WIDTH = 600;
+
+    private const LOGO_HEIGHT = 400;
+
+    private const LOGO_BYTES = 524288;
+
     public function __construct(
         private SiteSettings $settings,
         private ?Config $config,
@@ -43,6 +53,7 @@ final readonly class SiteSettingsHandler implements RouteHandler
         private UrlGenerator $urls,
         /** @var list<string> Installed catalog locales, offered as the default language. */
         private array $locales = ['en'],
+        private ?SiteImages $images = null,
     ) {
     }
 
@@ -62,6 +73,10 @@ final readonly class SiteSettingsHandler implements RouteHandler
             ARRAY_FILTER_USE_BOTH,
         ) : [];
 
+        // The logo is an uploaded file, never a typed value (2026-12-02).
+        unset($submitted['site.logo']);
+        $upload = null;
+
         if ($request->isMethod('POST')) {
             try {
                 // Only installed languages can be the default; a forged value is refused like any invalid one.
@@ -77,29 +92,61 @@ final readonly class SiteSettingsHandler implements RouteHandler
                 ) {
                     [$status, $error] = [403, $this->translator->translate('admin.site.denied')];
                 } else {
+                    $old = $this->settings->get('site.logo');
+                    $file = $request->files->get('logo');
+
+                    if ($file instanceof UploadedFile && $file->getError() !== UPLOAD_ERR_NO_FILE) {
+                        $upload = $this->storeLogo($file);
+                        $submitted['site.logo'] = sprintf(
+                            '%s.%s|%d|%d',
+                            $upload['key'],
+                            SiteImages::TYPES[$upload['mime']],
+                            $upload['width'],
+                            $upload['height'],
+                        );
+                    } elseif (($input['logo_remove'] ?? '') === '1') {
+                        $submitted['site.logo'] = '';
+                    }
+
                     $changed = $this->settings->save($submitted, array_keys($pinned), $subject->userId);
+                    $upload = null;
+
+                    if (isset($submitted['site.logo']) && $old !== null) {
+                        $this->images?->remove(substr($old, 0, 64));
+                    }
+
                     $this->session->set($flash, $this->translator->translate(
                         $changed === 0 ? 'admin.groups.rules_unchanged' : 'admin.site.saved',
                     ));
 
                     return InstallerPage::redirect($this->urls->generate(CoreRoutes::ADMIN_SITE));
                 }
+            } catch (ContentRejected) {
+                [$status, $error] = [422, $this->translator->translate('admin.site.logo_invalid', $this->logoLimits())];
             } catch (InvalidArgumentException $failure) {
+                $this->discard($upload);
                 $key = substr($failure->getMessage(), strlen('setting_invalid:'));
                 [$status, $error] = [422, $this->translator->translate('admin.site.invalid', [
                     'field' => $this->label($key),
                 ])];
             } catch (Throwable) {
+                $this->discard($upload);
                 [$status, $error] = [503, $this->translator->translate('admin.site.unavailable')];
             }
         }
 
         $stored = $this->settings->values();
+        $logo = $this->settings->logo();
         $fields = [];
 
         foreach (SiteSettings::KEYS as $key => [$type, $limit]) {
             // The SMTP block and the sender have their own page, Admin > Outgoing mail (ADR-034 amendment 2026-11-21).
-            if (in_array($key, StoredMailSettings::SMTP_KEYS, true) || str_starts_with($key, 'mail.from_')) {
+            // Registration has its own page too, Admin > Registration (2026-11-29).
+            if (
+                $type === 'image' || in_array($key, StoredMailSettings::SMTP_KEYS, true)
+                || str_starts_with($key, 'mail.from_')
+                || in_array($key, RegistrationRules::SETTING_KEYS, true)
+            ) {
                 continue;
             }
 
@@ -124,7 +171,7 @@ final readonly class SiteSettingsHandler implements RouteHandler
                             'threads.prefix_required',
                             'membership.questions', 'membership.birth_date', 'membership.birthdays_list',
                             'membership.member_themes',
-                            'site.closed'
+                            'site.closed', 'members.guest_list', 'members.guest_online'
                             => 'admin.site.switch',
                         default => 'admin.site.mode',
                     }, ['mode' => $option])], $limit) : []),
@@ -138,10 +185,46 @@ final readonly class SiteSettingsHandler implements RouteHandler
             'title' => $this->translator->translate('admin.site.title'),
             'nav' => AdminNavigation::items($this->urls, $this->translator, CoreRoutes::ADMIN_SITE),
             'action' => $this->urls->generate(CoreRoutes::ADMIN_SITE), 'fields' => $fields,
+            'logo_url' => $logo === null ? null : $this->urls->generate(
+                CoreRoutes::SITE_IMAGE,
+                ['key' => $logo['key'], 'ext' => $logo['ext']],
+            ),
+            'logo_limits' => $this->logoLimits(),
             'error' => $error, 'notice' => is_string($notice) ? $notice : null,
             'fresh' => $this->admin->isFresh(), 'reauth_url' => $this->urls->generate(CoreRoutes::ADMIN_REAUTH),
             'csrf_field' => CsrfTokens::FIELD, 'csrf_token' => $this->csrf->token(),
         ]), $status, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-store, private']);
+    }
+
+    /** @return array<string, string> */
+    private function logoLimits(): array
+    {
+        return ['kb' => (string) intdiv(self::LOGO_BYTES, 1024), 'width' => (string) self::LOGO_WIDTH,
+            'height' => (string) self::LOGO_HEIGHT];
+    }
+
+    /**
+     * @return array{key: string, mime: string, width: int, height: int}
+     *
+     * @throws ContentRejected
+     */
+    private function storeLogo(UploadedFile $file): array
+    {
+        if ($this->images === null || !$file->isValid() || $file->getSize() > self::LOGO_BYTES) {
+            throw new ContentRejected('content_image_invalid');
+        }
+
+        $bytes = file_get_contents($file->getPathname(), false, null, 0, self::LOGO_BYTES + 1);
+
+        return $this->images->store((string) $bytes, self::LOGO_BYTES, self::LOGO_WIDTH, self::LOGO_HEIGHT);
+    }
+
+    /** Removes a logo that was stored while the settings themselves were refused. */
+    private function discard(?array $upload): void
+    {
+        if ($upload !== null) {
+            $this->images?->remove($upload['key']);
+        }
     }
 
     /**
@@ -151,19 +234,9 @@ final readonly class SiteSettingsHandler implements RouteHandler
      */
     private function pinned(): array
     {
-        $pinned = [];
         $mail = $this->config?->mail;
-        $rules = $this->config?->registration;
+        $pinned = $this->config?->registration->pinnedSettings() ?? [];
 
-        if ($rules !== null && $rules->mode !== RegistrationRules::VERIFY) {
-            $pinned['registration.mode'] = $rules->mode;
-        }
-        if ($rules !== null && $rules->minSeconds !== RegistrationRules::DEFAULT_MIN_SECONDS) {
-            $pinned['registration.min_seconds'] = (string) $rules->minSeconds;
-        }
-        if ($rules !== null && $rules->challenge !== RegistrationRules::CHALLENGE_NONE) {
-            $pinned['registration.challenge'] = $rules->challenge;
-        }
         if ($this->config?->defaultLocale !== null) {
             $pinned['locale.default'] = $this->config->defaultLocale;
         }

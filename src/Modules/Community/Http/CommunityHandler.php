@@ -8,6 +8,7 @@ use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
 use Nolviko\Core\Http\ErrorResponder;
+use Nolviko\Core\Http\InstallerPage;
 use Nolviko\Core\Http\RouteHandler;
 use Nolviko\Core\Locale\MessageTranslator;
 use Nolviko\Core\Routing\CoreRoutes;
@@ -26,6 +27,7 @@ use Nolviko\Modules\Membership\Infrastructure\MemberOptions;
 use Nolviko\Modules\Permissions\Domain\ForumVisibility;
 use Nolviko\Modules\Posts\Domain\PostPreview;
 use Nolviko\Modules\Posts\Domain\PostRepository;
+use Nolviko\Modules\Threads\Domain\CreateThread;
 use Nolviko\Modules\Users\Domain\RegistrationRejected;
 use Nolviko\Modules\Users\Domain\RegistrationThrottled;
 use Nolviko\Modules\Users\Domain\UserRepository;
@@ -60,18 +62,45 @@ final class CommunityHandler implements RouteHandler
         private readonly ?MemberStanding $standing = null,
         private readonly ?MemberOptions $options = null,
         private readonly ?Closure $optionChoices = null,
+        private readonly ?Closure $guestAccess = null,
     ) {
     }
 
     public function handle(Request $request, array $parameters): Response
     {
         $subject = $this->subjects->of($request);
-        $section = $parameters['section'] ?? 'members';
+        $route = (string) ($parameters['_route'] ?? '');
+        $section = $parameters['section'] ?? (array_search($route, CoreRoutes::COMMUNITY_SECTIONS, true)
+            ?: (isset($parameters['user']) ? 'profile' : 'members'));
         $query = $request->query->all();
+
+        // `/members/?name=` is where an @mention led before ADR-043; posts rendered earlier still hold it.
+        if ($route === CoreRoutes::MEMBERS && is_string($query['name'] ?? null) && !$request->isMethod('POST')) {
+            return InstallerPage::redirect($this->urls->generate(CoreRoutes::MEMBER_LINK, ['name' => $query['name']]));
+        }
+
+        if (
+            $route === CoreRoutes::COMMUNITY && !$request->isMethod('POST')
+            && isset(CoreRoutes::COMMUNITY_SECTIONS[$section])
+        ) {
+            $kept = (string) $request->getQueryString();
+
+            return new Response('', Response::HTTP_MOVED_PERMANENTLY, ['Location' => $this->urls->generate(
+                CoreRoutes::COMMUNITY_SECTIONS[$section],
+            ) . ($kept === '' ? '' : '?' . $kept), 'Cache-Control' => 'private, no-store']);
+        }
+
+        // Owner setting (2026-12-02): guests may see the member list and who is online unless switched off.
+        $guestAllowed = $subject->userId === null && in_array($section, ['members', 'online'], true)
+            && $this->guestAccess !== null && ($this->guestAccess)($section);
+
+        if ($subject->userId === null && in_array($section, ['members', 'online'], true) && !$guestAllowed) {
+            return InstallerPage::redirect($this->urls->generate(CoreRoutes::LOGIN));
+        }
         $status = 200;
         $error = null;
         $actor = $subject->userId;
-        $user = CommunityActions::id($query['user'] ?? null);
+        $user = CommunityActions::id($parameters['user'] ?? $query['user'] ?? null);
         $thread = CommunityActions::id($query['thread'] ?? null);
         $before = CommunityActions::id($query['before'] ?? null);
         $after = CommunityActions::id($query['after'] ?? null);
@@ -176,6 +205,19 @@ final class CommunityHandler implements RouteHandler
                     return $this->errors->notFound();
                 }
 
+                // One address per profile, only after the visibility check (the name must not leak).
+                $slug = CreateThread::slug((string) $context['profile']['username']);
+
+                if (
+                    $section === 'profile' && !$request->isMethod('POST')
+                    && ($route !== CoreRoutes::MEMBER_SHOW || ($parameters['slug'] ?? null) !== $slug)
+                ) {
+                    return new Response('', Response::HTTP_MOVED_PERMANENTLY, ['Location' => $this->urls->generate(
+                        CoreRoutes::MEMBER_SHOW,
+                        ['slug' => $slug, 'user' => (string) $target],
+                    ), 'Cache-Control' => 'private, no-store']);
+                }
+
                 $context['avatar'] = $this->read->avatar($target);
 
                 $context['joined_at'] = is_string($context['profile']['joined_at'] ?? null)
@@ -235,10 +277,14 @@ final class CommunityHandler implements RouteHandler
                     $name,
                     $sort,
                     ($page - 1) * 25,
+                    $guestAllowed,
                 );
                 $context['directory'] = ['q' => $name, 'sort' => $sort, 'sorts' => ['name', 'joined']];
                 $context['items'] = array_map(
-                    static fn(array $row): array => $row + ['joined' => is_string($row['joined_at'] ?? null)
+                    fn(array $row): array => $row + ['url' => $this->urls->generate(
+                        CoreRoutes::MEMBER_SHOW,
+                        ['slug' => CreateThread::slug((string) $row['username']), 'user' => (string) $row['id']],
+                    ), 'joined' => is_string($row['joined_at'] ?? null)
                         ? new DateTimeImmutable($row['joined_at'], new DateTimeZone('UTC')) : null],
                     array_slice($rows, 0, 25),
                 );

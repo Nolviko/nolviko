@@ -14,12 +14,12 @@ final class FoundationContractTest extends TestCase
     /** Exact runtime versions selected by ADR-005..008 and ADR-022. */
     private const SELECTED_VERSIONS = [
         'symfony/http-foundation' => '7.4.23',
-        'symfony/routing' => '7.4.23',
+        'symfony/routing' => '7.4.24',
         'symfony/translation' => '7.4.22',
         'doctrine/dbal' => '4.5.0',
-        'twig/twig' => '3.30.0',
+        'twig/twig' => '3.31.1',
         'composer/semver' => '3.5.2',
-        'symfony/mailer' => '7.4.22',
+        'symfony/mailer' => '7.4.24',
         'symfony/mime' => '7.4.22',
     ];
 

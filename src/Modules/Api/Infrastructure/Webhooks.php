@@ -167,7 +167,7 @@ final class Webhooks
 
         return ['event' => $lease->type, 'thread' => ['id' => (int) $row['thread_id'], 'title' => $row['title'],
             'forum_id' => (int) $row['forum_id'],
-            'url' => $base . '/threads/' . $row['slug'] . '-' . $row['thread_id']],
+            'url' => $base . '/threads/' . $row['slug'] . '.' . $row['thread_id'] . '/'],
             'post' => ['id' => (int) $row['id'], 'author' => $row['username'],
                 'created_at' => gmdate(DATE_ATOM, (int) strtotime($row['created_at'] . ' UTC')),
                 'url' => $base . '/posts/' . $row['id']]];

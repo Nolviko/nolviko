@@ -25,7 +25,6 @@ use Nolviko\Core\Routing\Router;
 use Nolviko\Core\Session\CsrfTokens;
 use Nolviko\Core\View\TemplateRenderer;
 use Nolviko\Core\View\TwigFactory;
-use Nolviko\Modules\Admin\Http\RegistrationSettingsHandler;
 use Nolviko\Modules\Groups\Domain\BuiltInGroup;
 use Nolviko\Modules\Groups\Infrastructure\DbalUsergroupRepository;
 use Nolviko\Modules\Moderation\Domain\BanEntry;
@@ -386,24 +385,6 @@ final class RegistrationTest extends TestCase
         } catch (RegistrationRejected $rejected) {
             self::assertSame(['registration_closed'], $rejected->diagnostics);
         }
-    }
-
-    public function testAdminPageDisclosesTheSettings(): void
-    {
-        $rules = new RegistrationRules(
-            RegistrationRules::APPROVAL,
-            5,
-            300,
-            RegistrationRules::CHALLENGE_QUESTION,
-        );
-        $page = (string) (new RegistrationSettingsHandler(self::translator(), self::views(), $rules, self::router()))
-            ->handle(Request::create('/admin/registration'), [])->getContent();
-
-        self::assertStringContainsString('Approval: after confirming their address', $page);
-        self::assertStringContainsString('5 seconds', $page);
-        self::assertStringContainsString('One new account every 300 seconds', $page);
-        self::assertStringContainsString('A small sum, built in (no outside service)', $page);
-        self::assertStringContainsString('registration sends no data to other companies', $page);
     }
 
     /**

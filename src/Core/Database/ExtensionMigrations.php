@@ -7,6 +7,7 @@ namespace Nolviko\Core\Database;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Types\TextType;
 use Nolviko\Core\Extensions\ExtensionCatalog;
 use Nolviko\Core\Extensions\ExtensionFailure;
 use Nolviko\Core\Extensions\ExtensionManifest;
@@ -119,11 +120,53 @@ final readonly class ExtensionMigrations
             && $actual->getLength() === $expected->getLength();
     }
 
+    /**
+     * Optional `indexes` and `unique` (API 1.5.0): table => list of column lists. At most eight per table, four
+     * columns each, no text columns.
+     *
+     * @param array<string, mixed> $data
+     * @param array<string, Table> $tables
+     */
+    private function indexes(array $data, array $tables): void
+    {
+        $count = [];
+        foreach (['indexes' => false, 'unique' => true] as $key => $unique) {
+            if (!is_array($data[$key] ?? [])) {
+                throw new ExtensionFailure('extension_migration_invalid');
+            }
+            foreach ($data[$key] ?? [] as $local => $lists) {
+                $table = $tables[$local] ?? null;
+                if ($table === null || !is_array($lists) || !array_is_list($lists)) {
+                    throw new ExtensionFailure('extension_migration_invalid');
+                }
+                foreach ($lists as $columns) {
+                    $count[$local] = ($count[$local] ?? 0) + 1;
+                    if (
+                        !is_array($columns) || !array_is_list($columns) || $columns === [] || count($columns) > 4
+                        || count(array_filter($columns, is_string(...))) !== count($columns) || $count[$local] > 8
+                    ) {
+                        throw new ExtensionFailure('extension_migration_invalid');
+                    }
+                    foreach ($columns as $column) {
+                        if (!$table->hasColumn($column) || $table->getColumn($column)->getType() instanceof TextType) {
+                            throw new ExtensionFailure('extension_migration_invalid');
+                        }
+                    }
+                    $name = 'ix_' . substr(hash('sha256', $table->getName() . ':' . implode(',', $columns)), 0, 24);
+                    $unique ? $table->addUniqueIndex($columns, $name) : $table->addIndex($columns, $name);
+                }
+            }
+        }
+    }
+
     /** @return list<Table> */
     private function tables(ExtensionManifest $manifest, string $json): array
     {
         $data = json_decode($json, true, 10);
-        if (!is_array($data) || array_keys($data) !== ['tables'] || !is_array($data['tables'])) {
+        if (
+            !is_array($data) || !is_array($data['tables'] ?? null)
+            || array_diff(array_keys($data), ['tables', 'indexes', 'unique']) !== []
+        ) {
             throw new ExtensionFailure('extension_migration_invalid');
         }
 
@@ -155,9 +198,11 @@ final readonly class ExtensionMigrations
                 $table->addColumn($column, $type, $options);
             }
 
-            $tables[] = $table;
+            $tables[$local] = $table;
         }
 
-        return $tables;
+        $this->indexes($data, $tables);
+
+        return array_values($tables);
     }
 }

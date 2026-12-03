@@ -49,10 +49,12 @@
 {% block header %}
 <header class="top">
 <div class="top-in">
-<a class="wm site-brand" href="{{ forum_home_url|safe_url }}"><span class="mark" aria-hidden="true">{{ (site.name|default('') ?: 'nolviko')|first|lower }}</span><bdi>{{ site.name|default('') ?: 'nolviko' }}</bdi></a>
+<a class="wm site-brand" href="{{ site_home_url|safe_url }}">{% if site.logo|default('') %}<img class="site-logo" src="{{ site.logo|safe_url }}" width="{{ site.logo_width }}" height="{{ site.logo_height }}" alt="{{ site.name|default('') ?: 'nolviko' }}">{% else %}<span class="mark" aria-hidden="true">{{ (site.name|default('') ?: 'nolviko')|first|lower }}</span><bdi>{{ site.name|default('') ?: 'nolviko' }}</bdi>{% endif %}</a>
 {# Main menu (extension API 1.4.0): core's items, then extension filters (main_menu); an item may have children,
    shown as a dropdown. #}
-{% set menu_items = [{id: 'forums', label: t('core.nav.forums'), url: forum_home_url}, {id: 'members', label: t('core.nav.members'), url: path('community', {section: 'members'})}] %}
+{% set menu_items = [{id: 'forums', label: t('core.nav.forums'), url: forum_home_url}] %}
+{% set see_members = viewer.signed_in or site.members|default('on') != 'off' %}{% set see_online = viewer.signed_in or site.online|default('on') != 'off' %}
+{% if see_members %}{% set menu_items = menu_items|merge([{id: 'members', label: t('core.nav.members'), url: path('community', {section: 'members'})}]) %}{% endif %}
 {% if site.gallery|default('off') == 'on' or viewer.admin|default(false) %}{% set menu_items = menu_items|merge([{id: 'gallery', label: t('core.nav.gallery'), url: path('gallery')}]) %}{% endif %}
 {% if viewer.moderator %}{% set menu_items = menu_items|merge([{id: 'moderation', label: t('core.nav.moderation'), url: path('moderation.queue')}]) %}{% endif %}
 {% if viewer.admin %}{% set menu_items = menu_items|merge([{id: 'admin', label: t('core.nav.admin'), url: path('admin.dashboard')}]) %}{% endif %}
@@ -81,7 +83,7 @@
 {% for item in menu_items %}{% if item.url %}<a href="{{ item.url|safe_url }}"><bdi>{{ item.label }}</bdi></a>{% else %}<span class="menu-group"><bdi>{{ item.label }}</bdi></span>{% endif %}
 {% for child in item.children %}<a class="menu-child" href="{{ child.url|safe_url }}"><bdi>{{ child.label }}</bdi></a>{% endfor %}
 {% endfor %}
-<a href="{{ path('community', {section: 'online'})|safe_url }}">{{ t('core.nav.online') }}</a>
+{% if viewer.signed_in or site.online|default('on') != 'off' %}<a href="{{ path('community', {section: 'online'})|safe_url }}">{{ t('core.nav.online') }}</a>{% endif %}
 {% if viewer.signed_in %}<a href="{{ path('community', {section: 'bookmarks'})|safe_url }}">{{ t('core.nav.bookmarks') }}</a>{% endif %}
 {% if not viewer.signed_in %}<a href="{{ path('auth.login')|safe_url }}">{{ t('core.nav.login') }}</a>{% endif %}
 </nav>
@@ -99,9 +101,9 @@
 {% block footer %}
 <footer class="site-footer">
 <nav class="site-footer-in" aria-label="{{ t('core.footer.label') }}">
-<a class="wm" href="{{ forum_home_url|safe_url }}"><span class="mark" aria-hidden="true">{{ (site.name|default('') ?: 'nolviko')|first|lower }}</span><bdi>{{ site.name|default('') ?: 'nolviko' }}</bdi></a>
-<a href="{{ path('community', {section: 'members'})|safe_url }}">{{ t('community.members') }}</a>
-<a href="{{ path('community', {section: 'online'})|safe_url }}">{{ t('core.nav.online') }}</a>
+<a class="wm" href="{{ site_home_url|safe_url }}"><span class="mark" aria-hidden="true">{{ (site.name|default('') ?: 'nolviko')|first|lower }}</span><bdi>{{ site.name|default('') ?: 'nolviko' }}</bdi></a>
+{% if viewer.signed_in or site.members|default('on') != 'off' %}<a href="{{ path('community', {section: 'members'})|safe_url }}">{{ t('community.members') }}</a>{% endif %}
+{% if viewer.signed_in or site.online|default('on') != 'off' %}<a href="{{ path('community', {section: 'online'})|safe_url }}">{{ t('core.nav.online') }}</a>{% endif %}
 <a href="{{ path('search.posts')|safe_url }}">{{ t('search.title') }}</a>
 <a href="{{ path('calendar')|safe_url }}">{{ t('calendar.title') }}</a>
 {% if viewer.signed_in|default(false) %}<a href="{{ path('groups')|safe_url }}">{{ t('community.groups') }}</a>{% endif %}

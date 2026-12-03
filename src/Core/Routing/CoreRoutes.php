@@ -154,6 +154,9 @@ final class CoreRoutes
 
     public const FORUM_INDEX = 'forums.index';
 
+    /** The address without the closing slash (2026-12-03). */
+    public const FORUM_INDEX_OLD = 'forums.index_old';
+
     public const FORUM_SHOW = 'forums.show';
 
     public const FORUM_READ = 'forums.read';
@@ -201,6 +204,29 @@ final class CoreRoutes
     public const THREAD_ID_PAGE = 'threads.id_page';
 
     /** Lower-case ASCII words joined by single hyphens, as CreateThread::slug() writes them. */
+    /** Public pages with XenForo-style addresses (ADR-043, 2026-12-02). */
+    public const FORUM_ID = 'forums.id';
+
+    public const MEMBERS = 'community.members';
+
+    public const MEMBER_SHOW = 'community.member';
+
+    public const MEMBER_ID = 'community.member_id';
+
+    public const ONLINE = 'community.online';
+
+    public const ACCOUNT_DETAILS = 'community.account_details';
+
+    public const ALERTS = 'community.alerts';
+
+    public const BOOKMARKS = 'community.bookmarks';
+
+    /** Sections of the old `/community/{section}` address that have an address of their own. */
+    public const COMMUNITY_SECTIONS = [
+        'members' => self::MEMBERS, 'online' => self::ONLINE, 'settings' => self::ACCOUNT_DETAILS,
+        'notifications' => self::ALERTS, 'bookmarks' => self::BOOKMARKS,
+    ];
+
     public const THREAD_SLUG = '[a-z0-9]+(?:-[a-z0-9]+)*';
 
     public const THREAD_REPLY = 'threads.reply';
@@ -344,6 +370,30 @@ final class CoreRoutes
                 ['section' => 'profile|settings|members|online|notifications|bookmarks|thread|attachments'],
                 requiresHttps: true,
             ),
+            new RouteDefinition(self::ALERTS, '/account/alerts', ['GET', 'POST'], requiresHttps: true),
+            new RouteDefinition(self::BOOKMARKS, '/account/bookmarks', ['GET', 'POST'], requiresHttps: true),
+            new RouteDefinition(
+                self::ACCOUNT_DETAILS,
+                '/account/account-details',
+                ['GET', 'POST'],
+                requiresHttps: true,
+            ),
+            new RouteDefinition(self::ONLINE, '/online/', ['GET', 'POST'], requiresHttps: true),
+            new RouteDefinition(self::MEMBERS, '/members/', ['GET', 'POST'], requiresHttps: true),
+            new RouteDefinition(
+                self::MEMBER_SHOW,
+                '/members/{slug}.{user}/',
+                ['GET', 'POST'],
+                ['slug' => self::THREAD_SLUG, 'user' => '[1-9][0-9]{0,17}'],
+                requiresHttps: true,
+            ),
+            new RouteDefinition(
+                self::MEMBER_ID,
+                '/members/{user}',
+                ['GET', 'POST'],
+                ['user' => '[1-9][0-9]{0,17}'],
+                requiresHttps: true,
+            ),
             new RouteDefinition(
                 self::COMMUNITY_MEDIA,
                 '/community/files/{media}',
@@ -463,7 +513,7 @@ final class CoreRoutes
             new RouteDefinition(
                 self::ADMIN_REGISTRATION,
                 '/admin/registration',
-                ['GET'],
+                ['GET', 'POST'],
                 requiresHttps: true
             ),
             new RouteDefinition(self::ADMIN_SETTINGS, '/admin/settings', ['GET'], requiresHttps: true),
@@ -524,7 +574,8 @@ final class CoreRoutes
                 ['POST'],
                 requiresHttps: true
             ),
-            new RouteDefinition(self::FORUM_INDEX, '/forums', ['GET']),
+            new RouteDefinition(self::FORUM_INDEX, '/forums/', ['GET']),
+            new RouteDefinition(self::FORUM_INDEX_OLD, '/forums', ['GET']),
             new RouteDefinition(self::MODERATION_QUEUE, '/moderation/queue', ['GET']),
             new RouteDefinition(self::MODERATION_BULK, '/moderation/bulk', ['POST']),
             new RouteDefinition(
@@ -539,8 +590,9 @@ final class CoreRoutes
                 ['GET', 'POST'],
                 ['user' => '[1-9][0-9]{0,17}'],
             ),
-            new RouteDefinition(self::FORUM_SHOW, '/forums/{forum}', ['GET'], ['forum'
-                => '[1-9][0-9]{0,17}']),
+            new RouteDefinition(self::FORUM_SHOW, '/forums/{slug}.{forum}/', ['GET'], ['slug' => self::THREAD_SLUG,
+                'forum' => '[1-9][0-9]{0,17}']),
+            new RouteDefinition(self::FORUM_ID, '/forums/{forum}', ['GET'], ['forum' => '[1-9][0-9]{0,17}']),
             new RouteDefinition(
                 self::FORUM_READ,
                 '/forums/{forum}/read',
@@ -576,11 +628,11 @@ final class CoreRoutes
                 ['GET', 'POST'],
                 ['post' => '[1-9][0-9]{0,17}'],
             ),
-            new RouteDefinition(self::THREAD_SHOW, '/threads/{slug}-{thread}', ['GET'], ['slug' => self::THREAD_SLUG,
+            new RouteDefinition(self::THREAD_SHOW, '/threads/{slug}.{thread}/', ['GET'], ['slug' => self::THREAD_SLUG,
                 'thread' => '[1-9][0-9]{0,17}']),
             new RouteDefinition(
                 self::THREAD_PAGE,
-                '/threads/{slug}-{thread}/page-{page}',
+                '/threads/{slug}.{thread}/page-{page}',
                 ['GET'],
                 ['slug' => self::THREAD_SLUG, 'thread' => '[1-9][0-9]{0,17}', 'page' => '[1-9][0-9]{0,8}'],
             ),
@@ -631,14 +683,14 @@ final class CoreRoutes
                 ['GET', 'POST'],
                 ['thread' => '[1-9][0-9]{0,17}'],
             ),
-            new RouteDefinition(self::TAG_SHOW, '/tags/{tag}', ['GET'], ['tag' => '[a-z0-9][a-z0-9-]{0,59}']),
-            new RouteDefinition(self::GALLERY, '/gallery', ['GET']),
-            new RouteDefinition(self::MEMBER_LINK, '/members', ['GET']),
+            new RouteDefinition(self::TAG_SHOW, '/tags/{tag}/', ['GET'], ['tag' => '[a-z0-9][a-z0-9-]{0,59}']),
+            new RouteDefinition(self::GALLERY, '/media/', ['GET']),
+            new RouteDefinition(self::MEMBER_LINK, '/members/find', ['GET']),
             new RouteDefinition(self::MEMBER_SUGGEST, '/members/suggest', ['GET']),
             new RouteDefinition(self::GALLERY_ALBUM_NEW, '/gallery/albums/new', ['GET', 'POST']),
-            new RouteDefinition(self::GALLERY_ALBUM, '/gallery/albums/{album}', ['GET', 'POST'], ['album'
+            new RouteDefinition(self::GALLERY_ALBUM, '/media/albums/{album}/', ['GET', 'POST'], ['album'
                 => '[1-9][0-9]{0,17}']),
-            new RouteDefinition(self::GALLERY_ITEM, '/gallery/images/{item}', ['GET'], ['item' => '[1-9][0-9]{0,17}']),
+            new RouteDefinition(self::GALLERY_ITEM, '/media/{item}/', ['GET'], ['item' => '[1-9][0-9]{0,17}']),
             new RouteDefinition(self::GALLERY_FILE, '/gallery/images/{item}/{variant}', ['GET'], ['item'
                 => '[1-9][0-9]{0,17}', 'variant' => 'full|thumb']),
             new RouteDefinition(self::GALLERY_PENDING, '/gallery/pending', ['GET', 'POST']),
@@ -675,6 +727,36 @@ final class CoreRoutes
                 '/threads/{thread}/posts',
                 ['GET', 'POST'],
                 ['thread' => '[1-9][0-9]{0,17}'],
+            ),
+            // Addresses before ADR-043, after every real route: the kernel answers them with a 301.
+            new RouteDefinition(
+                'threads.show.old',
+                '/threads/{slug}-{thread}',
+                ['GET'],
+                ['slug' => self::THREAD_SLUG, 'thread' => '[1-9][0-9]{0,17}'],
+                aliasOf: self::THREAD_SHOW,
+            ),
+            new RouteDefinition(
+                'threads.page.old',
+                '/threads/{slug}-{thread}/page-{page}',
+                ['GET'],
+                ['slug' => self::THREAD_SLUG, 'thread' => '[1-9][0-9]{0,17}', 'page' => '[1-9][0-9]{0,8}'],
+                aliasOf: self::THREAD_PAGE,
+            ),
+            new RouteDefinition('gallery.old', '/gallery', ['GET'], aliasOf: self::GALLERY),
+            new RouteDefinition(
+                'gallery.album.old',
+                '/gallery/albums/{album}',
+                ['GET'],
+                ['album' => '[1-9][0-9]{0,17}'],
+                aliasOf: self::GALLERY_ALBUM,
+            ),
+            new RouteDefinition(
+                'gallery.item.old',
+                '/gallery/images/{item}',
+                ['GET'],
+                ['item' => '[1-9][0-9]{0,17}'],
+                aliasOf: self::GALLERY_ITEM,
             ),
         ];
     }

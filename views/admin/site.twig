@@ -7,8 +7,13 @@
 {% if error %}<p role="alert">{{ error }}</p>{% elseif notice %}<p role="status">{{ notice }}</p>{% endif %}
 <p>{{ t('admin.site.intro') }}</p>
 {% if not fresh %}<p><a href="{{ reauth_url|safe_url }}">{{ t('admin.site.reauth') }}</a></p>{% endif %}
-<form method="post" action="{{ action|safe_url }}">
+<form method="post" action="{{ action|safe_url }}" enctype="multipart/form-data">
 <input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+<p><label for="site-logo">{{ t('admin.site.logo') }}</label>
+{% if logo_url|default(null) %}<img src="{{ logo_url|safe_url }}" class="site-logo" alt="{{ t('admin.site.logo') }}">
+<label><input type="checkbox" name="logo_remove" value="1"> {{ t('admin.site.logo_remove') }}</label>{% endif %}
+<input id="site-logo" name="logo" type="file" accept="image/png,image/jpeg,image/gif,image/webp">
+<span class="hint">{{ t('admin.site.logo_hint', logo_limits|default({})) }}</span></p>
 {% for field in fields %}
 <p><label for="{{ field.id }}">{{ field.label }}</label>
 {% if field.type == 'enum' %}<select id="{{ field.id }}" name="setting[{{ field.key }}]"{% if field.pinned %} disabled{% endif %}>

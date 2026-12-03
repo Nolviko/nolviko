@@ -161,7 +161,7 @@ final class SitemapTest extends TestCase
         self::assertSame('application/atom+xml; charset=UTF-8', $latest->headers->get('Content-Type'));
         self::assertNotFalse(simplexml_load_string($xml), 'well-formed XML');
         self::assertStringContainsString('<title>Latest discussions</title>', $xml);
-        self::assertStringContainsString('<id>https://forum.example.test/threads/thread-1-1</id>', $xml);
+        self::assertStringContainsString('<id>https://forum.example.test/threads/thread-1.1/</id>', $xml);
         self::assertStringContainsString('<summary type="text">Hello &lt;world&gt; &amp; friends</summary>', $xml);
         foreach ([2, 3, 5] as $hidden) {
             self::assertStringNotContainsString('-' . $hidden . '</id>', $xml, 'guest-hidden or moved');
@@ -184,7 +184,7 @@ final class SitemapTest extends TestCase
         self::assertStringContainsString('/sitemaps/' . $maps->key() . '/1.xml', $index);
         self::assertStringNotContainsString($run['token'], $index, 'no generation token in public addresses');
         $page = $maps->threads($run['token'], 1);
-        self::assertStringContainsString('<loc>https://forum.example.test/threads/thread-1-1</loc>', $page);
+        self::assertStringContainsString('<loc>https://forum.example.test/threads/thread-1.1/</loc>', $page);
         foreach ([2, 3, 4, 5] as $hidden) {
             self::assertStringNotContainsString('-' . $hidden . '</loc>', $page);
         }
@@ -193,7 +193,7 @@ final class SitemapTest extends TestCase
         self::assertSame($page, $maps->threads(str_repeat('f', 32), 1), 'an older address serves the current pages');
         self::assertNull($maps->threads($run['token'], 0));
         $this->db->update('threads', ['status' => 'pending'], ['id' => 1]);
-        self::assertStringNotContainsString('/threads/thread-1-1</loc>', $this->maps()->threads($run['token'], 1));
+        self::assertStringNotContainsString('/threads/thread-1.1/</loc>', $this->maps()->threads($run['token'], 1));
         $this->db->transactional(function (): void {
             $this->db->insert('forum_permissions', ['forum_id' => 1, 'usergroup_id' => 1,
                 'permission_key' => 'forum.view', 'value' => 'never']);

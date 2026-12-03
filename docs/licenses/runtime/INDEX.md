@@ -80,9 +80,9 @@ Declared: MIT; source: https://github.com/symfony/http-foundation.git @ 7fb73cff
 
 - [vendor/symfony/http-foundation/LICENSE](symfony/http-foundation/LICENSE) — SHA256 18da7e490d2aa77197a0619b25bcc771a0110132a9d76071665718d3295e73cb
 
-## symfony/mailer v7.4.22
+## symfony/mailer v7.4.24
 
-Declared: MIT; source: https://github.com/symfony/mailer.git @ 1aa1e2ee7515826bb17b0ad0d2f16962fcaa7859
+Declared: MIT; source: https://github.com/symfony/mailer.git @ 19470de2526c9d5cdb136c5574e504024f523882
 
 - [vendor/symfony/mailer/LICENSE](symfony/mailer/LICENSE) — SHA256 0bedd88a1c55457e9731dd9b99ceb976675bee5412d9565eb31ac84533df7bb5
 
@@ -104,9 +104,9 @@ Declared: MIT; source: https://github.com/symfony/polyfill-mbstring.git @ 122889
 
 - [vendor/symfony/polyfill-mbstring/LICENSE](symfony/polyfill-mbstring/LICENSE) — SHA256 eaa5d6e59ff1d5322ae36d3ab9124460df72d2d0c8af60a99222e8a90dcbdf31
 
-## symfony/routing v7.4.23
+## symfony/routing v7.4.24
 
-Declared: MIT; source: https://github.com/symfony/routing.git @ 0000ade604b7bc798cb1e75edf6f17df48185f73
+Declared: MIT; source: https://github.com/symfony/routing.git @ 63fd985c6afe7ac69f89fb90a72715ca20cddc08
 
 - [vendor/symfony/routing/LICENSE](symfony/routing/LICENSE) — SHA256 18da7e490d2aa77197a0619b25bcc771a0110132a9d76071665718d3295e73cb
 
@@ -128,9 +128,9 @@ Declared: MIT; source: https://github.com/symfony/translation-contracts.git @ cc
 
 - [vendor/symfony/translation-contracts/LICENSE](symfony/translation-contracts/LICENSE) — SHA256 375396ec5755e9c27dd9c513c0eb4c2923881aba98b941f156e92ed6ec1cfa19
 
-## twig/twig v3.30.0
+## twig/twig v3.31.1
 
-Declared: BSD-3-Clause; source: https://github.com/twigphp/Twig.git @ 8c737079b726af72ff8ef3c595be9f6a810ea1ef
+Declared: BSD-3-Clause; source: https://github.com/twigphp/Twig.git @ 6f6ec372231b53d1d564567a78beb8844cafa132
 
 - [vendor/twig/twig/LICENSE](twig/twig/LICENSE) — SHA256 316323176f9305a06009399e36725413f7e3ef69858c9ef5213a39dc8e914609
 

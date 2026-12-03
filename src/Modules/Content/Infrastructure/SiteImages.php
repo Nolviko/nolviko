@@ -32,10 +32,14 @@ final class SiteImages
      *
      * @throws ContentRejected `content_image_invalid` or `content_image_failed`.
      */
-    public function store(string $bytes): array
-    {
-        if ($bytes === '' || strlen($bytes) > self::MAX_BYTES) {
-            throw new ContentRejected('content_image_invalid', ['kb' => (string) (self::MAX_BYTES / 1024)]);
+    public function store(
+        string $bytes,
+        int $maxBytes = self::MAX_BYTES,
+        int $maxWidth = self::MAX_SIDE,
+        int $maxHeight = self::MAX_SIDE,
+    ): array {
+        if ($bytes === '' || strlen($bytes) > $maxBytes) {
+            throw new ContentRejected('content_image_invalid', ['kb' => (string) intdiv($maxBytes, 1024)]);
         }
 
         $mime = (new finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
@@ -43,9 +47,9 @@ final class SiteImages
 
         if (
             !is_string($mime) || !isset(self::TYPES[$mime]) || $size === false || ($size['mime'] ?? '') !== $mime
-            || $size[0] < 1 || $size[1] < 1 || $size[0] > self::MAX_SIDE || $size[1] > self::MAX_SIDE
+            || $size[0] < 1 || $size[1] < 1 || $size[0] > $maxWidth || $size[1] > $maxHeight
         ) {
-            throw new ContentRejected('content_image_invalid', ['kb' => (string) (self::MAX_BYTES / 1024)]);
+            throw new ContentRejected('content_image_invalid', ['kb' => (string) intdiv($maxBytes, 1024)]);
         }
 
         $key = bin2hex(random_bytes(32));

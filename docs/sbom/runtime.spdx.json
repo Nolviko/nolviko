@@ -273,18 +273,18 @@
     {
       "SPDXID": "SPDXRef-Package-82f4784045ccb2804419",
       "name": "symfony/mailer",
-      "versionInfo": "v7.4.22",
-      "downloadLocation": "https://api.github.com/repos/symfony/mailer/zipball/1aa1e2ee7515826bb17b0ad0d2f16962fcaa7859",
+      "versionInfo": "v7.4.24",
+      "downloadLocation": "https://api.github.com/repos/symfony/mailer/zipball/19470de2526c9d5cdb136c5574e504024f523882",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "MIT",
       "copyrightText": "NOASSERTION",
-      "sourceInfo": "https://github.com/symfony/mailer.git @ 1aa1e2ee7515826bb17b0ad0d2f16962fcaa7859",
+      "sourceInfo": "https://github.com/symfony/mailer.git @ 19470de2526c9d5cdb136c5574e504024f523882",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/symfony/mailer@7.4.22"
+          "referenceLocator": "pkg:composer/symfony/mailer@7.4.24"
         }
       ],
       "comment": "Declared Composer license; no file-level legal conclusion. Exact copied notices and SHA256 are in docs/licenses/runtime/INDEX.md and inventory.json."
@@ -349,18 +349,18 @@
     {
       "SPDXID": "SPDXRef-Package-2f7e7037b5c6be80634f",
       "name": "symfony/routing",
-      "versionInfo": "v7.4.23",
-      "downloadLocation": "https://api.github.com/repos/symfony/routing/zipball/0000ade604b7bc798cb1e75edf6f17df48185f73",
+      "versionInfo": "v7.4.24",
+      "downloadLocation": "https://api.github.com/repos/symfony/routing/zipball/63fd985c6afe7ac69f89fb90a72715ca20cddc08",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "MIT",
       "copyrightText": "NOASSERTION",
-      "sourceInfo": "https://github.com/symfony/routing.git @ 0000ade604b7bc798cb1e75edf6f17df48185f73",
+      "sourceInfo": "https://github.com/symfony/routing.git @ 63fd985c6afe7ac69f89fb90a72715ca20cddc08",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/symfony/routing@7.4.23"
+          "referenceLocator": "pkg:composer/symfony/routing@7.4.24"
         }
       ],
       "comment": "Declared Composer license; no file-level legal conclusion. Exact copied notices and SHA256 are in docs/licenses/runtime/INDEX.md and inventory.json."
@@ -425,18 +425,18 @@
     {
       "SPDXID": "SPDXRef-Package-2ecd20fbc48ee7d59694",
       "name": "twig/twig",
-      "versionInfo": "v3.30.0",
-      "downloadLocation": "https://api.github.com/repos/twigphp/Twig/zipball/8c737079b726af72ff8ef3c595be9f6a810ea1ef",
+      "versionInfo": "v3.31.1",
+      "downloadLocation": "https://api.github.com/repos/twigphp/Twig/zipball/6f6ec372231b53d1d564567a78beb8844cafa132",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "BSD-3-Clause",
       "copyrightText": "NOASSERTION",
-      "sourceInfo": "https://github.com/twigphp/Twig.git @ 8c737079b726af72ff8ef3c595be9f6a810ea1ef",
+      "sourceInfo": "https://github.com/twigphp/Twig.git @ 6f6ec372231b53d1d564567a78beb8844cafa132",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
           "referenceType": "purl",
-          "referenceLocator": "pkg:composer/twig/twig@3.30.0"
+          "referenceLocator": "pkg:composer/twig/twig@3.31.1"
         }
       ],
       "comment": "Declared Composer license; no file-level legal conclusion. Exact copied notices and SHA256 are in docs/licenses/runtime/INDEX.md and inventory.json."

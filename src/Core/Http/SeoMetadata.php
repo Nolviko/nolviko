@@ -23,7 +23,6 @@ final class SeoMetadata
     /** Route => [page type, key prefix, key variable]. */
     private const PAGES = [
         CoreRoutes::HOME => ['home', 'home', null],
-        CoreRoutes::FORUM_INDEX => ['home', 'home', null],
         CoreRoutes::FORUM_SHOW => ['forum', 'forum', 'forum'],
         CoreRoutes::THREAD_SHOW => ['thread', 'thread', 'thread'],
         CoreRoutes::THREAD_PAGE => ['thread', 'thread', 'thread'],
@@ -51,6 +50,8 @@ final class SeoMetadata
 
     private bool $filteredNoindex = false;
 
+    private bool $authenticated = true;
+
     /** @param list<Closure(PageMeta): PageMeta> $filters */
     public function __construct(private readonly SiteUrl $site, private readonly array $filters = [])
     {
@@ -62,11 +63,13 @@ final class SeoMetadata
         $this->route = '';
         $this->values = [];
         $this->filteredNoindex = false;
+        $this->authenticated = true;
     }
 
     public function bind(array $parameters, UrlGenerator $urls, bool $authenticated): void
     {
         $this->reset();
+        $this->authenticated = $authenticated;
         $route = $parameters['_route'] ?? '';
         $keys = self::KEYS[$route] ?? null;
         if ($keys === null || !$this->site->configured()) {
@@ -85,6 +88,14 @@ final class SeoMetadata
         $this->values = $values;
         $canonical = $this->site->absolute($urls->generate($route, $values));
         $this->metadata = ['canonical' => $canonical, 'noindex' => $authenticated || $canonical === null,
+            'origin' => $this->site->origin()];
+    }
+
+    /** A public page of an extension that search engines may list (API 1.5.0, 2026-12-03): its address on this site. */
+    public function publicPage(string $path): void
+    {
+        $canonical = $this->site->configured() ? $this->site->absolute($path) : null;
+        $this->metadata = ['canonical' => $canonical, 'noindex' => $this->authenticated || $canonical === null,
             'origin' => $this->site->origin()];
     }
 

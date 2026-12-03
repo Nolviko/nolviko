@@ -90,9 +90,9 @@ final class MemberLinksTest extends TestCase
         $translator = TranslatorFactory::create(dirname(__DIR__, 2) . '/translations', 'en');
         $link = new MemberLinkHandler($users, $router, new ErrorResponder($translator));
 
-        $found = $link->handle(Request::create('/members?name=' . rawurlencode('Ayşe Yılmaz')), []);
+        $found = $link->handle(Request::create('/members/find?name=' . rawurlencode('Ayşe Yılmaz')), []);
         self::assertSame(303, $found->getStatusCode());
-        self::assertStringEndsWith('?user=' . $ayse, (string) $found->headers->get('Location'));
+        self::assertStringEndsWith('/members/' . $ayse, (string) $found->headers->get('Location'));
         self::assertSame(404, $link->handle(Request::create('/members?name=nobody'), [])->getStatusCode());
 
         $suggest = fn(?int $user, string $q) => (new MemberSuggestHandler($this->connection, $this->subjects($user)))

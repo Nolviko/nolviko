@@ -34,18 +34,22 @@ final class SiteSettings
         'limits.message_recipients' => '10',
         'membership.questions' => 'on', 'membership.birth_date' => 'off', 'membership.birthdays_list' => 'on',
         'membership.member_themes' => 'off', 'threads.prefix_required' => 'off',
-        'site.closed' => 'off'];
+        'site.closed' => 'off', 'members.guest_list' => 'on', 'members.guest_online' => 'on'];
 
     /** Key => [type, limit] (string/email: max length, int: [min, max], enum: options). */
     public const KEYS = [
         'site.name' => ['string', 80],
         'site.description' => ['string', 300],
+        // 2026-12-02: the header logo, `{key}.{ext}|{width}|{height}` of a SiteImages file (Admin > Site settings).
+        'site.logo' => ['image', 100],
         // Owner rule 2026-11-17: every site setting is reachable from the panel; empty means automatic.
         'locale.default' => ['locale', 16],
         'locale.time_zone' => ['timezone', 64],
         'registration.mode' => ['enum', RegistrationRules::MODES],
         'registration.min_seconds' => ['int', [0, 60]],
         'registration.challenge' => ['enum', RegistrationRules::CHALLENGES],
+        // 2026-11-29: seconds between accepted sign-ups from one network (0 off), edited in Admin > Registration.
+        'registration.ip_interval_seconds' => ['int', RegistrationRules::RANGES['registration.ip_interval_seconds']],
         'mail.from_address' => ['email', 254],
         'mail.from_name' => ['string', 100],
         // ADR-034 amendment 2026-11-21: SMTP from Admin > Outgoing mail; the password row holds a sealed value.
@@ -85,6 +89,9 @@ final class SiteSettings
         'limits.message_recipients' => ['int', [1, 50]],
         // beta.18 roadmap 07, 10, 28, 30, 31: membership options. Reserved names are comma separated, `name*` is a
         // prefix; terms are plain text with line breaks shown once at registration.
+        // 2026-12-02 (owner): whether visitors who are not signed in see the member list and who is online.
+        'members.guest_list' => ['enum', ['on', 'off']],
+        'members.guest_online' => ['enum', ['on', 'off']],
         'membership.reserved_names' => ['string', 2000],
         'membership.terms' => ['text', 8000],
         'membership.questions' => ['enum', ['on', 'off']],
@@ -98,6 +105,9 @@ final class SiteSettings
         'attachments.types' => ['string', 100],
         'attachments.max_mb' => ['int', [1, 20]],
     ];
+
+    /** Largest size the header logo is shown at, in CSS pixels. */
+    private const LOGO_BOX = [300, 200];
 
     private const CACHE_KEY = 'site-settings-v1';
 
@@ -227,6 +237,33 @@ final class SiteSettings
         }
     }
 
+    /**
+     * The header logo, display-only (never opens a connection), with the size it is shown at (2026-12-02).
+     *
+     * @return array{key: string, ext: string, width: int, height: int}|null
+     */
+    public function logo(): ?array
+    {
+        $value = $this->peek('site.logo');
+
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        try {
+            self::normalize('site.logo', $value);
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+
+        [$file, $width, $height] = explode('|', $value);
+        [$key, $ext] = explode('.', $file);
+        $scale = min(1, self::LOGO_BOX[0] / (int) $width, self::LOGO_BOX[1] / (int) $height);
+
+        return ['key' => $key, 'ext' => $ext, 'width' => max(1, (int) round((int) $width * $scale)),
+            'height' => max(1, (int) round((int) $height * $scale))];
+    }
+
     /** Display-only read: never opens a database connection (see values()). */
     public function peek(string $key): ?string
     {
@@ -323,6 +360,10 @@ final class SiteSettings
             'timezone' => strlen($value) <= $limit && LocaleFormatter::isTimeZone($value),
             'host' => strlen($value) <= $limit
                 && preg_match('/^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$/D', $value) === 1,
+            'image' => strlen($value) <= $limit && preg_match(
+                '/^[a-f0-9]{64}\.(?:png|jpg|gif|webp)\|[1-9][0-9]{0,3}\|[1-9][0-9]{0,3}$/D',
+                $value,
+            ) === 1,
             'sealed' => strlen($value) <= $limit && preg_match('/^v1:[A-Za-z0-9+\/]+={0,2}$/D', $value) === 1,
             default => false,
         };

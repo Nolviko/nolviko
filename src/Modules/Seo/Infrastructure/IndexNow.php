@@ -62,8 +62,9 @@ final readonly class IndexNow
             }
 
             $base = rtrim($this->siteUrl, '/');
-            // The canonical `/threads/{slug}-{id}` address (2026-11-14).
-            $url = self::ENDPOINT . '?' . http_build_query(['url' => $base . '/threads/' . $row['slug'] . '-' . $thread,
+            // The canonical `/threads/{slug}.{id}/` address (2026-11-14).
+            $page = $base . '/threads/' . $row['slug'] . '.' . $thread . '/';
+            $url = self::ENDPOINT . '?' . http_build_query(['url' => $page,
                 'key' => $this->key, 'keyLocation' => $base . '/indexnow.txt']);
             ($this->send ?? self::get(...))($url);
         } catch (Throwable) {

@@ -20,7 +20,7 @@ final class ExtensionBootstrap
      * 1.3.0 (2026-11-20): manifest `remove` and the "Remove" action. 1.4.0 (2026-11-26): CSP hosts, cacheable
      * slots, layout/list slots, main-menu filters and a registration challenge.
      */
-    public const API_VERSION = '1.4.0';
+    public const API_VERSION = '1.5.0';
 
     public static function manager(string $root, string $storage): ExtensionManager
     {

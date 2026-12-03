@@ -41,6 +41,9 @@ final class SymfonyMailer implements Mailer
                 ->subject($message->subject)
                 ->text($message->text)
                 ->html($message->html);
+            if ($message->unsubscribeUrl !== null) {
+                $email->getHeaders()->addTextHeader('List-Unsubscribe', '<' . $message->unsubscribeUrl . '>');
+            }
             $this->transport->send($email);
         } catch (TransportExceptionInterface | MimeException $exception) {
             $this->logger->error('mail_send_failed', [

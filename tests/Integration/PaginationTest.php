@@ -315,17 +315,17 @@ final class PaginationTest extends TestCase
         self::assertSame(Response::HTTP_NOT_FOUND, $this->get('/posts/999999', $this->alice)->getStatusCode());
         $location = (string) $this->get('/posts/' . $tail, $this->mod)->headers->get('Location');
         self::assertSame(
-            $this->base($thread) . '/page-5#post-' . $tail,
+            $this->base($thread) . 'page-5#post-' . $tail,
             $location,
             'after the last visible post',
         );
     }
 
-    /** The canonical `/threads/{slug}-{id}` address of a thread. */
+    /** The canonical `/threads/{slug}.{id}/` address of a thread. */
     private function base(int $thread): string
     {
         return '/threads/' . $this->connection->fetchOne('SELECT slug FROM threads WHERE id = ?', [$thread])
-            . '-' . $thread;
+            . '.' . $thread . '/';
     }
 
     private function assertPermalinksMatchPages(int $thread): void
@@ -344,7 +344,7 @@ final class PaginationTest extends TestCase
         foreach ($shownOn as $postId => $page) {
             $visible = $this->posts->find($postId)?->status === PostStatus::Visible;
             $response = $this->get('/posts/' . $postId, $visible ? $this->alice : $this->mod);
-            $expected = ($page === 1 ? $this->base($thread) : $this->base($thread) . '/page-' . $page)
+            $expected = ($page === 1 ? $this->base($thread) : $this->base($thread) . 'page-' . $page)
                 . '#post-' . $postId;
 
             self::assertSame(Response::HTTP_FOUND, $response->getStatusCode());
@@ -407,7 +407,12 @@ final class PaginationTest extends TestCase
                 new ErrorResponder($translator),
             );
 
-        return $handler->handle($request, $parameters);
+        $response = $handler->handle($request, $parameters);
+        $target = (string) $response->headers->get('Location');
+
+        // A forum number leads to the address with the slug (ADR-043).
+        return $response->getStatusCode() === Response::HTTP_MOVED_PERMANENTLY && str_starts_with($target, '/forums/')
+            ? $this->get($target, $userId) : $response;
     }
 
     /**

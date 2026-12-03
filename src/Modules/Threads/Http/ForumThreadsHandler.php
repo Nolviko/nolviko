@@ -17,6 +17,7 @@ use Nolviko\Modules\Community\Infrastructure\CommunityRead;
 use Nolviko\Modules\Content\Infrastructure\ContentLibrary;
 use Nolviko\Modules\Forums\Domain\ForumRepository;
 use Nolviko\Modules\Forums\Domain\ForumType;
+use Nolviko\Modules\Forums\Infrastructure\ForumSlugs;
 use Nolviko\Modules\Forums\Infrastructure\ForumSubscriptions;
 use Nolviko\Modules\Permissions\Domain\ForumVisibility;
 use Nolviko\Modules\Threads\Domain\CreateThread;
@@ -104,7 +105,22 @@ final class ForumThreadsHandler implements RouteHandler
         }
 
         $moderator = ModerateContent::seesDeleted($subject, $forumId);
-        $base = $this->urls->generate(CoreRoutes::FORUM_SHOW, ['forum' => (string) $forumId]);
+        $slug = ForumSlugs::valid($forum->slug) ? $forum->slug : null;
+        $base = $slug === null ? $this->urls->generate(CoreRoutes::FORUM_ID, ['forum' => (string) $forumId])
+            : $this->urls->generate(CoreRoutes::FORUM_SHOW, ['forum' => (string) $forumId, 'slug' => $slug]);
+
+        // One address per forum (ADR-043), only after the read check; an extension's pattern may have no slug.
+        $slugless = ($parameters['_route'] ?? null) === CoreRoutes::FORUM_SHOW
+            && !array_key_exists('slug', $parameters);
+
+        if ($slug !== null && !$slugless && ($parameters['slug'] ?? null) !== $slug) {
+            $query = (string) $request->getQueryString();
+
+            return new Response('', Response::HTTP_MOVED_PERMANENTLY, [
+                'Location' => $base . ($query === '' ? '' : '?' . $query), 'Cache-Control' => 'private, no-store',
+            ]);
+        }
+
         // Roadmap 14 (beta.18): a member-chosen order uses numbered pages, at most MAX_SORTED_PAGES of them; the
         // default last-activity order keeps keyset pagination (ADR-014).
         $sort = $request->query->get('sort');
@@ -228,7 +244,6 @@ final class ForumThreadsHandler implements RouteHandler
             'csrf_token' => $this->csrf !== null && $subject->userId !== null ? $this->csrf->token() : '',
             'newer' => $newerUrl,
             'older' => $olderUrl,
-            'index_url' => $this->urls->generate(CoreRoutes::HOME),
             'new_thread_url' => $subject->userId !== null && $subject->allows(CreateThread::CREATE, $forumId)
                 ? $this->urls->generate(CoreRoutes::THREAD_CREATE, ['forum' => (string) $forumId])
                 : null,

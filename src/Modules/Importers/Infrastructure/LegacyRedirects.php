@@ -52,8 +52,7 @@ final readonly class LegacyRedirects
             $access = new CommunityAccess($this->db, $this->visibility);
             $user = (new MemberProfiles($this->db, $access))->find($subject, (int) $target);
             return $user !== null
-                ? $this->urls->generate(CoreRoutes::COMMUNITY, ['section' => 'profile', 'user'
-                    => (int) $target]) : null;
+                ? $this->urls->generate(CoreRoutes::MEMBER_ID, ['user' => (int) $target]) : null;
         }
         if ($entity === 'forums') {
             return $this->visibility->visible($subject)->contains((int) $target)

@@ -299,7 +299,6 @@ return [
     'admin.bans.lift' => 'Kaldır',
     'admin.bans.range' => '{first} ile {last} arası',
     'admin.registration.title' => 'Kayıt',
-    'admin.registration.mode' => 'Kip',
     'admin.registration.mode_open' => 'Açık: yeni hesaplar hemen etkinleşir',
     'admin.registration.mode_verify' => 'E-posta doğrulaması: yeni hesaplar adreslerini doğruladıktan sonra '
         . 'etkinleşir',
@@ -307,20 +306,11 @@ return [
     'admin.registration.mode_closed' => 'Kapalı: yeni hesap kabul edilmez',
     'admin.registration.honeypot' => 'Gizli bot tuzağı alanı',
     'admin.registration.honeypot_on' => 'Açık',
-    'admin.registration.min_time' => 'Formu doldurmak için gereken en kısa süre',
-    'admin.registration.seconds' => '{seconds, plural, one {# saniye} other {# saniye}}',
-    'admin.registration.challenge' => 'Formdaki soru',
     'admin.registration.challenge_none' => 'Yok',
     'admin.registration.challenge_question' => 'Yerleşik basit toplama sorusu (harici hizmet kullanılmaz)',
-    'admin.registration.network_limit' => 'Ağ başına sınır',
-    'admin.registration.network_every' => '{seconds, plural, one {# saniyede bir yeni hesap} other {# saniyede bir '
-        . 'yeni hesap}}',
-    'admin.registration.network_off' => 'Kapalı',
     'admin.registration.third_party' => 'Harici hizmetler',
     'admin.registration.third_party_none' => 'Yok: kayıt sırasında başka şirketlere veri gönderilmez.',
     'admin.registration.queue' => 'Onay bekleyen hesaplar',
-    'admin.registration.change' => 'Bu ayarları config/local.php dosyasının registration bölümünden değiştirin; ayar'
-        . ' ekranı daha sonra eklenecek.',
     'admin.audit.title' => 'Denetim günlüğü',
     'admin.audit.family' => 'Tür',
     'admin.audit.family_all' => 'Tümü',
@@ -669,12 +659,25 @@ return [
     'admin.site.pinned' => 'config/local.php dosyasında tanımlı; oradan değiştirin.',
     'admin.site.secrets_note' => 'Veritabanı erişimi, gizli anahtarlar ve SMTP sunucu erişimi config/local.php '
         . 'dosyasında kalır; tarayıcıdan hiçbir zaman değiştirilemez.',
-    'admin.site.edit_link' => 'Bunları Site ayarları sayfasından değiştirin',
     'admin.site.mode' => '{mode, select, open {Açık: hesaplar hemen çalışır} verify {E-posta onayı gerekir} '
         . 'approval {Yönetici onayı gerekir} closed {Kapalı: yeni hesap açılamaz} other {{mode}}}',
+    'admin.site.logo' => 'Site logosu',
+    'admin.site.logo_remove' => 'Logoyu kaldır ve site adını göster',
+    'admin.site.logo_hint' => 'Üst bölümdeki harfin ve site adının yerine geçer. PNG, JPEG, GIF veya WebP; en çok '
+        . '{width}x{height} piksel ve {kb} KB. En fazla 300x200 gösterilir (telefonda 150x56). '
+        . 'Yaklaşık 300x80 boyutunda yatay bir görsel en iyi görünür.',
+    'admin.site.logo_invalid' => 'En çok {width}x{height} piksel ve {kb} KB boyutunda PNG, JPEG, GIF veya WebP logo '
+        . 'yükleyin.',
+    'admin.site.field.members_guest_list' => 'Misafirler üye listesini görebilir',
+    'admin.site.field.members_guest_online' => 'Misafirler kimlerin çevrimiçi olduğunu görebilir',
     'admin.site.field.site_name' => 'Site adı',
     'admin.site.field.site_description' => 'Kısa açıklama',
-    'admin.site.field.registration_mode' => 'Kayıt',
+    'admin.site.field.registration_mode' => 'Kayıt kipi',
+    'admin.site.field.registration_ip_interval_seconds' => 'Aynı ağdan iki kayıt arasındaki saniye',
+    'admin.site.hint.registration_ip_interval_seconds' => 'Bu sürede ağ başına bir yeni hesap (0 kapatır, '
+        . 'varsayılan 120, en fazla 86400).',
+    'admin.site.hint.registration_mode' => 'Onay: yeni hesaplar adreslerini doğruladıktan sonra moderasyon '
+        . 'kuyruğunda bekler.',
     'admin.site.field.registration_min_seconds' => 'Kayıt formunu doldurmak için en kısa süre (saniye)',
     'admin.site.field.mail_from_address' => 'Forum e-postalarının gönderen adresi',
     'admin.site.field.mail_from_name' => 'Forum e-postalarının gönderen adı',

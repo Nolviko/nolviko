@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Nolviko\Modules\Forums\Http;
 
 use Closure;
+use Nolviko\Core\Http\ErrorReporter;
 use Nolviko\Core\Http\RouteHandler;
 use Nolviko\Core\Locale\MessageTranslator;
 use Nolviko\Core\Routing\CoreRoutes;
@@ -21,6 +22,7 @@ use Nolviko\Modules\Threads\Domain\CreateThread;
 use Nolviko\Modules\Users\Http\RequestSubject;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 /**
  * The board index (M03.09): categories and forums the reader may see, with counters and last post, rendered
@@ -43,16 +45,24 @@ final class ForumIndexHandler implements RouteHandler
         private readonly ?DiscussionFeed $feed = null,
         private readonly ?CsrfTokens $csrf = null,
         private readonly ?Closure $birthdays = null,
+        private readonly ?Closure $homePage = null,
+        private readonly ?ErrorReporter $reporter = null,
     ) {
     }
 
     public function handle(Request $request, array $parameters): Response
     {
-        // The board index is the home page (2026-11-07); the old `/forums` address answers with a permanent redirect.
-        if (($parameters['_route'] ?? null) === CoreRoutes::FORUM_INDEX) {
-            return new Response('', Response::HTTP_MOVED_PERMANENTLY, [
-                'Location' => $this->urls->generate(CoreRoutes::HOME),
-            ]);
+        $redirect = $this->boardRedirect((string) ($parameters['_route'] ?? ''));
+
+        if ($redirect !== null) {
+            return $redirect;
+        }
+
+        $board = ($parameters['_route'] ?? null) === CoreRoutes::FORUM_INDEX;
+        $home = $board ? null : $this->extensionHome($request);
+
+        if ($home !== null) {
+            return $home;
         }
 
         $subject = $this->subjects->of($request);
@@ -60,7 +70,13 @@ final class ForumIndexHandler implements RouteHandler
         $entries = $this->index->entries($this->visibility->visible($subject), $readable);
 
         if ($this->feed !== null && $this->settings?->get('home.layout') === 'discussions') {
-            return $this->feed->respond($request, $readable, $entries, $subject->userId);
+            return $this->feed->respond(
+                $request,
+                $readable,
+                $entries,
+                $subject->userId,
+                home: $board ? CoreRoutes::FORUM_INDEX : CoreRoutes::HOME,
+            );
         }
 
         $html = $this->views->render('forums/index.twig', [
@@ -80,6 +96,40 @@ final class ForumIndexHandler implements RouteHandler
             'Content-Type' => 'text/html; charset=UTF-8',
             'Cache-Control' => 'private, no-cache',
         ]);
+    }
+
+    /**
+     * The board index is the home page (2026-11-07), so `/forums/` redirects there; while an extension provides the
+     * home page (API 1.5.0) it is served at `/forums/`. Browsers must ask again, as the administrator can switch.
+     */
+    private function boardRedirect(string $route): ?Response
+    {
+        $target = match (true) {
+            $route === CoreRoutes::FORUM_INDEX && $this->homePage === null => CoreRoutes::HOME,
+            $route === CoreRoutes::FORUM_INDEX_OLD => $this->homePage === null
+                ? CoreRoutes::HOME : CoreRoutes::FORUM_INDEX,
+            default => null,
+        };
+
+        return $target === null ? null : new Response('', Response::HTTP_MOVED_PERMANENTLY, [
+            'Location' => $this->urls->generate($target),
+            'Cache-Control' => 'no-cache, private',
+        ]);
+    }
+
+    /** The extension's home page; null (no extension, nothing to show or a failure) means the board index. */
+    private function extensionHome(Request $request): ?Response
+    {
+        try {
+            $response = $this->homePage === null ? null : ($this->homePage)($request);
+        } catch (Throwable $failure) {
+            // The board stays reachable, but the administrator must be able to see why the page is missing.
+            $this->reporter?->report(bin2hex(random_bytes(8)), $failure, ['area' => 'extension_home_page']);
+
+            return null;
+        }
+
+        return $response instanceof Response ? $response : null;
     }
 
     /**
@@ -156,11 +206,13 @@ final class ForumIndexHandler implements RouteHandler
     /** @return list<array<string, mixed>> Upcoming birthdays with profile links (roadmap 30). */
     private function birthdayRows(): array
     {
-        $profile = $this->urls->generate(CoreRoutes::COMMUNITY, ['section' => 'profile']);
         $rows = [];
 
         foreach ($this->birthdays === null ? [] : ($this->birthdays)() as $row) {
-            $rows[] = $row + ['url' => sprintf('%s?user=%d', $profile, $row['id']),
+            $rows[] = $row + ['url' => $this->urls->generate(
+                CoreRoutes::MEMBER_SHOW,
+                ['slug' => CreateThread::slug((string) $row['username']), 'user' => (string) $row['id']],
+            ),
                 'today' => $row['day'] === gmdate('Y-m-d')];
         }
 

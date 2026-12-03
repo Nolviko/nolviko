@@ -10,14 +10,14 @@ use Symfony\Component\Routing\Route;
 /**
  * One application route declared in PHP. Validated on construction so the URL policy holds for every route.
  *
- * Policy (docs/ARCHITECTURE.md#url-policy): paths are lowercase, have no trailing slash (except `/`), and
+ * Policy (docs/ARCHITECTURE.md#url-policy, ADR-043): paths are lowercase, public content pages end with a slash, and
  * every `{variable}` has an explicit requirement that accepts no upper-case ASCII letter. GET implies HEAD.
  */
 final class RouteDefinition
 {
     private const NAME_PATTERN = '/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/D';
 
-    private const PATH_PATTERN = '~^/(?:[a-z0-9._{}-]+(?:/[a-z0-9._{}-]+)*)?$~D';
+    private const PATH_PATTERN = '~^/(?:[a-z0-9._{}-]+(?:/[a-z0-9._{}-]+)*/?)?$~D';
 
     private const VARIABLE_PATTERN = '/\{([a-z][a-z0-9_]*)\}/';
 
