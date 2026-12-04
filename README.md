@@ -170,8 +170,10 @@ PHPUnit 12.
 
 ## Security
 
-Please report security problems privately to the maintainers rather than in a public issue or a forum thread. Include the
-version, a description and steps to reproduce. You will get an answer before any public disclosure.
+Please report security problems privately, never in a public issue or a forum thread: use
+[Report a vulnerability](https://github.com/Nolviko/nolviko/security/advisories/new) on GitHub. Only the maintainers
+see the report. Include the version, a description and steps to reproduce. You will get an answer before any public
+disclosure.
 
 ## License
 
