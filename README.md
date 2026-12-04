@@ -3,9 +3,14 @@
 **A modern, self-hosted forum that runs on ordinary shared hosting.**
 Upload a folder, open your site, follow the installer — no Composer, Node, cron, Redis or shell access needed.
 
-> **Status: public beta.** The current version is on the [releases page](https://github.com/Nolviko/nolviko/releases)
-> and at the bottom of every admin page. Feature-complete for everyday communities and tested on MySQL,
-> MariaDB and PostgreSQL. Expect rough edges; keep backups and read the [known limitations](#known-limitations).
+[Website](https://nolviko.com) · [Download](https://nolviko.com/download) ·
+[Extensions and themes](https://nolviko.com/extensions) · [Community forum](https://community.nolviko.com) ·
+[Releases](https://github.com/Nolviko/nolviko/releases)
+
+> **Status: release candidate (1.0.0-rc.3).** The current version is on the
+> [releases page](https://github.com/Nolviko/nolviko/releases) and at the bottom of every admin page.
+> Feature-complete for everyday communities and tested on MySQL, MariaDB and PostgreSQL. Keep backups and read the
+> [known limitations](#known-limitations).
 
 ---
 
@@ -26,39 +31,59 @@ Upload a folder, open your site, follow the installer — no Composer, Node, cro
 
 **Discussions**
 - Categories, forums and sub-forums with per-group and per-forum permissions
-- Readable thread addresses (`/threads/my-topic-123`), numbered pages, sticky and locked threads
+- Readable addresses in the XenForo style (`/threads/my-topic.123/`, `/forums/news.4/`, `/members/name.5/`);
+  older addresses redirect permanently. Numbered pages, sticky and locked threads
 - BBCode editor with preview, quotes and multi-quote, @mentions, image and video embeds (click to load)
 - Reactions, polls, question-and-answer forums with accepted answers, thread prefixes and tags
 - Bookmarks, unread tracking, notifications, private conversations
 - Edit history, member profiles with custom fields, ranks and badges
 - Optional media gallery and image uploads in posts (both off by default)
+- Site name and logo, member list and who is online for guests (each with a switch), all set in the admin panel
 - Search, RSS and Atom feeds
 
 **Moderation and administration**
 - Moderation queue, reports, hide/delete/restore, move, split and merge
 - Warnings, temporary or permanent bans, IP, range and email bans, every action audited
 - Anti-spam without third-party services: honeypot, proof-of-work challenge, link and first-post rules
-- Searchable settings, group and permission editor, member management
+- Searchable settings, group and permission editor, member management; every setting lives in the admin panel
 - Optional background worker and Redis cache for larger sites (never required)
 
 **Platform**
 - Search-engine ready: canonical addresses, sitemaps, Open Graph, structured data, IndexNow
 - Read-only REST API and signed webhooks
-- Importers for SMF 2.1, MyBB 1.8 and phpBB 3.3, with redirects from old addresses
+- Importers for SMF 2.1, MyBB 1.8 and phpBB 3.3 (with the Importer extension), with redirects from old addresses
 - Privacy tools: data export and account deletion
 
 ## Official extensions and themes
 
-These are **not** part of the default install. Upload them as ZIP files under
-*Admin → Extensions* or *Admin → Themes*.
+These are **not** part of the default install. Install them with one click under
+*Admin → Extensions → Official extensions* or *Admin → Themes*, or upload the ZIP from their GitHub release.
+Each has screenshots on [nolviko.com/extensions](https://nolviko.com/extensions) and its own source repository.
 
 | Package | What it does |
 |---|---|
-| **Two-step verification (TOTP)** | Authenticator-app codes, QR setup, single-use recovery codes, group enforcement |
-| **Sign in with Google** | Sign up and sign in with a Google account, set up entirely from the admin panel |
-| **Advanced SEO** | Address patterns, title and description templates, per-page settings, sitemap and robots.txt control, redirect manager |
-| **Lumen** theme | Light, airy and modern |
-| **Kolaj** theme | Bold and colourful |
+| [Two-step verification (TOTP)](https://github.com/Nolviko/extension-totp) | Authenticator-app codes, QR setup, single-use recovery codes, group enforcement |
+| [Sign in with Google](https://github.com/Nolviko/extension-google-auth) | Sign up and sign in with a Google account, set up entirely from the admin panel |
+| [Advanced SEO](https://github.com/Nolviko/extension-seo) | Address patterns, title and description templates, per-page settings, sitemap and robots.txt control, redirect manager |
+| [Analytics](https://github.com/Nolviko/extension-analytics) | The forum's own visitor statistics, without cookies or outside services |
+| [Google Analytics](https://github.com/Nolviko/extension-google-analytics) | The GA4 tag on every page, set up from the admin panel |
+| [Ads](https://github.com/Nolviko/extension-ads) | Ads in fixed places, AdSense support and an ads.txt editor |
+| [CAPTCHA](https://github.com/Nolviko/extension-captcha) | Cloudflare Turnstile, hCaptcha or reCAPTCHA on the registration form |
+| [Menu editor](https://github.com/Nolviko/extension-menu) | Rename, hide and reorder the main menu, add links and dropdowns |
+| [Pages](https://github.com/Nolviko/extension-pages) | Content pages such as rules or about us, with a Pages menu |
+| [Importer](https://github.com/Nolviko/extension-importer) | Move a forum from SMF, MyBB or phpBB |
+| [Forum icons](https://github.com/Nolviko/extension-forum-icons) | An image for each forum on the board index |
+| [Portal and blog](https://github.com/Nolviko/extension-portal) | A news portal or blog as the home page, made of the threads of chosen forums |
+| [Resources](https://github.com/Nolviko/extension-resources) | Members share free files or link to their own shop, with versions and reviews |
+| [Newsletter](https://github.com/Nolviko/extension-newsletter) | Mail to all members or chosen groups, sent in the background, with an unsubscribe link |
+| [Points and ranking](https://github.com/Nolviko/extension-points) | Points for activity on profiles and in a ranking; no currency |
+| [Anti-spam](https://github.com/Nolviko/extension-antispam) | StopForumSpam and Akismet checks at registration |
+| [Cookie consent](https://github.com/Nolviko/extension-cookies) | A consent banner connected to Google Consent Mode v2 |
+| [Similar threads](https://github.com/Nolviko/extension-similar) | Related threads at the end of a thread page |
+| [Lumen](https://github.com/Nolviko/theme-lumen) theme | Light, airy and modern |
+| [Kolaj](https://github.com/Nolviko/theme-kolaj) theme | Bold and colourful |
+
+The newest extensions need Nolviko 1.0.0-rc.3 or later; the installer checks the version of every package.
 
 ## Requirements
 
@@ -137,14 +162,15 @@ PHPUnit 12.
 
 ## Known limitations
 
-- Beta software: test on a copy of your community before moving a large forum.
+- Release candidate: test on a copy of your community before moving a large forum.
 - Accessibility has automated checks; a full screen-reader review is still in progress.
 - Importers support SMF 2.1, MyBB 1.8 and phpBB 3.3 only.
-- Release packages are signed; you configure the trusted publisher key yourself (no key is bundled).
+- Release packages are signed; the official publisher key ships with every release
+  (`config/release-trust.json`), so *Admin → Updates* trusts official updates without setup.
 
 ## Security
 
-Please report security problems privately to the maintainers rather than in a public issue. Include the
+Please report security problems privately to the maintainers rather than in a public issue or a forum thread. Include the
 version, a description and steps to reproduce. You will get an answer before any public disclosure.
 
 ## License
