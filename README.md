@@ -92,7 +92,7 @@ The newest extensions need Nolviko 1.0.0-rc.3 or later; the installer checks the
 | **PHP** | 8.2, 8.3, 8.4 or 8.5 (at least 8.2.35 / 8.3.36 / 8.4.27 / 8.5.12), `memory_limit` 128M or more |
 | **PHP extensions** | pdo plus your database driver, intl, mbstring, json, openssl, fileinfo, session, sodium, zip, gd |
 | **Database** | MySQL 8.0+, MariaDB 10.6+ or PostgreSQL 14–18 ([compatibility table](docs/compatibility.md)) |
-| **Web server** | Apache with `.htaccess` (`AllowOverride All`) and mod_rewrite |
+| **Web server** | Apache or LiteSpeed with `.htaccess` (`AllowOverride All`, mod_rewrite), or nginx with PHP-FPM and `public/` as the document root ([web server guide](docs/web-servers.md)) |
 
 The installer checks all of these and explains anything missing.
 
