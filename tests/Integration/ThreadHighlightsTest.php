@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Nolviko\Tests\Integration;
 
 use Doctrine\DBAL\Connection;
+use Nolviko\Core\Cache\FileCache;
 use Nolviko\Core\Config\Config;
 use Nolviko\Core\Config\Secret;
 use Nolviko\Core\Database\ConnectionFactory;
 use Nolviko\Modules\Community\Infrastructure\CommunityInteractions;
 use Nolviko\Modules\Permissions\Domain\ForumScope;
 use Nolviko\Modules\Threads\Infrastructure\ThreadHighlights;
+use Nolviko\Tests\Support\TemporaryDirectory;
 use Nolviko\Tests\Support\TestDatabase;
 use PHPUnit\Framework\TestCase;
 
@@ -102,6 +104,24 @@ final class ThreadHighlightsTest extends TestCase
             [12, 11],
             array_column($this->highlights->unanswered(new ForumScope([1, 3]), 5), 'thread_id'),
         );
+    }
+
+    /** Review fix: the lists are cached briefly per scope, so a busy home page does not sort the board each time. */
+    public function testListsAreCachedPerScope(): void
+    {
+        $files = new TemporaryDirectory();
+
+        try {
+            $cached = new ThreadHighlights($this->db, new FileCache($files->path . '/lists', $files->path));
+            self::assertSame(11, $cached->popular(new ForumScope([1, 3]), 3, false)[0]['thread_id']);
+            $this->db->update('threads', ['view_count' => 5000], ['id' => 12]);
+
+            self::assertSame(11, $cached->popular(new ForumScope([1, 3]), 3, false)[0]['thread_id'], 'cached');
+            self::assertSame(12, $cached->popular(new ForumScope([1]), 3, false)[0]['thread_id'], 'other scope');
+            self::assertSame(12, $this->highlights->popular(new ForumScope([1, 3]), 3, false)[0]['thread_id']);
+        } finally {
+            $files->remove();
+        }
     }
 
     public function testHelpersRespectScope(): void

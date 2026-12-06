@@ -8,6 +8,7 @@ use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Connection;
+use Nolviko\Core\Cache\Cache;
 use Nolviko\Core\Cache\CacheFactory;
 use Nolviko\Core\Cache\RedisSettingsStore;
 use Nolviko\Core\Config\Config;
@@ -861,6 +862,7 @@ final class CoreServiceProvider implements ServiceProvider
                         $connection,
                         $siteSettings,
                         $urls,
+                        static fn(): Cache => $caches->namespace('theme-lists'),
                     ),
                 );
             },
@@ -4477,6 +4479,7 @@ final class CoreServiceProvider implements ServiceProvider
         Closure $connection,
         Closure $siteSettings,
         Router $urls,
+        Closure $lists,
     ): ThemeDataExtension {
         $scope = static function () use ($request, $subjects, $visibility): ?ForumScope {
             return $request->request === null ? null : $visibility()->readable($subjects()->of($request->request));
@@ -4525,19 +4528,19 @@ final class CoreServiceProvider implements ServiceProvider
                     : (int) $connection()->fetchOne("SELECT COUNT(*) FROM users WHERE status = 'active'")];
             },
             // Theme API 1.2 (2026-12-07): cross-forum lists, only in the reader's readable forums.
-            popular: static function (int $limit, bool $solved) use ($scope, $connection, $urls): array {
+            popular: static function (int $limit, bool $solved) use ($scope, $connection, $urls, $lists): array {
                 $readable = $scope();
 
                 return $readable === null ? [] : self::highlightItems(
-                    (new ThreadHighlights($connection()))->popular($readable, $limit, $solved),
+                    (new ThreadHighlights($connection(), $lists()))->popular($readable, $limit, $solved),
                     $urls,
                 );
             },
-            unanswered: static function (int $limit) use ($scope, $connection, $urls): array {
+            unanswered: static function (int $limit) use ($scope, $connection, $urls, $lists): array {
                 $readable = $scope();
 
                 return $readable === null ? [] : self::highlightItems(
-                    (new ThreadHighlights($connection()))->unanswered($readable, $limit),
+                    (new ThreadHighlights($connection(), $lists()))->unanswered($readable, $limit),
                     $urls,
                 );
             },
