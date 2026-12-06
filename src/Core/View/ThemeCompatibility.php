@@ -24,4 +24,13 @@ final class ThemeCompatibility
         }
         return $rows;
     }
+
+    /** The installed release version (`config/release-compatibility.json`), or null in a source checkout. */
+    public static function coreVersion(string $root): ?string
+    {
+        $file = $root . '/config/release-compatibility.json';
+        $data = is_file($file) && !is_link($file) ? json_decode((string) file_get_contents($file), true, 4) : null;
+
+        return is_array($data) && is_string($data['version'] ?? null) ? $data['version'] : null;
+    }
 }

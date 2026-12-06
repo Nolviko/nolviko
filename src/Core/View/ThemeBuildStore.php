@@ -46,6 +46,9 @@ final readonly class ThemeBuildStore
             if (version_compare(PHP_VERSION, $manifest->data['minimum_php'], '<')) {
                 throw new TemplateException('theme_runtime_incompatible');
             }
+            if (!$manifest->satisfiedBy(ThemeCompatibility::coreVersion($this->root))) {
+                throw new TemplateException('theme_core_too_old');
+            }
             $files = ThemeFiles::read($catalog->directory . '/' . $id);
             $sourceBytes += array_sum(array_map(strlen(...), $files));
             if ($sourceBytes > 8388608) {

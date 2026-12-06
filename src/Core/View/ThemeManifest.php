@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Nolviko\Core\View;
 
+use Nolviko\Core\Extensions\ComposerVersionConstraint;
+use Nolviko\Core\Extensions\ExtensionFailure;
+
 use Nolviko\Core\Updates\PackageUpdates;
 
 /** Version-one, bounded theme metadata; a package can never choose a filesystem path as its identity. */
@@ -11,8 +14,14 @@ final readonly class ThemeManifest
 {
     public const ENGINE = 1;
 
+    /** Theme API generation (2026-12-06): 1.1 adds requires, settings and translations; 1.0 manifests stay valid. */
+    public const API = '1.1';
+
     private const KEYS = ['id', 'parent', 'version', 'engine', 'minimum_php', 'assets', 'slots', 'upstream',
-        'repository'];
+        'repository', 'requires', 'settings', 'translations'];
+
+    /** Locales a theme may ship messages for (theme API 1.1). */
+    public const LOCALES = ['en', 'tr'];
 
     public function __construct(public array $data)
     {
@@ -28,7 +37,8 @@ final readonly class ThemeManifest
             throw new TemplateException('theme_manifest_invalid:' . $id);
         }
         $data += ['parent' => null, 'version' => '1.0.0', 'engine' => self::ENGINE,
-            'minimum_php' => '8.2.35', 'assets' => [], 'slots' => [], 'upstream' => []];
+            'minimum_php' => '8.2.35', 'assets' => [], 'slots' => [], 'upstream' => [], 'settings' => [],
+            'translations' => []];
         if (
             ($data['parent'] !== null && (!is_string($data['parent'])
                 || preg_match(ThemeChain::ID_PATTERN, $data['parent']) !== 1))
@@ -42,6 +52,15 @@ final readonly class ThemeManifest
                 || preg_match(PackageUpdates::REPOSITORY_PATTERN, $data['repository']) !== 1))
             // PHP 8.2-8.5 (beta.10, owner plan 2026-11-18).
             || preg_match('/^8\.[2-5]\.[0-9]{1,3}$/D', $data['minimum_php']) !== 1
+        ) {
+            throw new TemplateException('theme_manifest_invalid:' . $id);
+        }
+        if (
+            (isset($data['requires']) && !self::constraint($data['requires']))
+            || !is_array($data['settings']) || ($data['settings'] !== [] && array_is_list($data['settings']))
+            || !is_array($data['translations']) || !array_is_list($data['translations'])
+            || array_diff($data['translations'], self::LOCALES) !== []
+            || count(array_unique($data['translations'])) !== count($data['translations'])
         ) {
             throw new TemplateException('theme_manifest_invalid:' . $id);
         }
@@ -80,6 +99,30 @@ final readonly class ThemeManifest
             }
         }
         return new self($data);
+    }
+
+    /** True when the installed Nolviko version meets `requires`; an unknown version (source checkout) is accepted. */
+    public function satisfiedBy(?string $coreVersion): bool
+    {
+        if (!isset($this->data['requires']) || $coreVersion === null) {
+            return true;
+        }
+
+        return (new ComposerVersionConstraint())->accepts($coreVersion, $this->data['requires']);
+    }
+
+    private static function constraint(mixed $value): bool
+    {
+        if (!is_string($value) || $value === '' || strlen($value) > 64) {
+            return false;
+        }
+        try {
+            (new ComposerVersionConstraint())->accepts('1.0.0', $value);
+        } catch (ExtensionFailure) {
+            return false;
+        }
+
+        return true;
     }
 
     public static function templateName(string $name): bool

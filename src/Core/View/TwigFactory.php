@@ -98,10 +98,7 @@ final class TwigFactory
         $twig->addFunction(new TwigFunction('nolviko_version', static function () use ($root): ?string {
             static $version = false;
             if ($version === false) {
-                $file = $root . '/config/release-compatibility.json';
-                $data = is_file($file) && !is_link($file)
-                    ? json_decode((string) file_get_contents($file), true, 4) : null;
-                $version = is_array($data) && is_string($data['version'] ?? null) ? $data['version'] : null;
+                $version = ThemeCompatibility::coreVersion($root);
             }
 
             return $version;
