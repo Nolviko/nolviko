@@ -33,7 +33,7 @@ final readonly class ThemeFileHandler implements RouteHandler
         $response->setMaxAge(31536000);
         $response->setImmutable();
         if ($file['type'] === 'image/svg+xml') {
-            $response->headers->set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
+            $response->headers->set('Content-Security-Policy', SecurityHeaders::FILE_SANDBOX);
         }
 
         return $response;

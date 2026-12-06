@@ -7,6 +7,7 @@ namespace Nolviko\Core\View;
 use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
+use Nolviko\Modules\Users\Domain\RegistrationRejected;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
@@ -77,12 +78,35 @@ final class ThemeDataExtension extends AbstractExtension
         return array_slice($this->memo['events'], 0, max(1, min($limit, self::MAX_EVENTS)));
     }
 
-    /** @return array{total: int, members: list<array{username: string, url: string}>} */
+    /**
+     * `total` counts at most 20 members; `more` is true when even more are online.
+     *
+     * @return array{total: int, more: bool, members: list<array{username: string, url: string}>}
+     */
     public function onlineMembers(int $limit = 12): array
     {
-        $members = $this->memo['online'] ??= ($this->online)(self::MAX_ONLINE);
+        $members = $this->memo['online'] ??= ($this->online)(self::MAX_ONLINE + 1);
 
-        return ['total' => count($members),
+        return ['total' => min(count($members), self::MAX_ONLINE), 'more' => count($members) > self::MAX_ONLINE,
             'members' => array_slice($members, 0, max(1, min($limit, self::MAX_ONLINE)))];
+    }
+
+    /**
+     * The online list with the same access rule as the /online page: a guest sees it only when the site shows it to
+     * guests (`members.guest_online`), a member only with the directory permission; a refusal reads as empty.
+     *
+     * @param Closure(bool $guestAllowed): list<array{username: string, url: string}> $directory
+     * @return list<array{username: string, url: string}>
+     */
+    public static function onlineFor(?int $userId, bool $guestsOnline, Closure $directory): array
+    {
+        if ($userId === null && !$guestsOnline) {
+            return [];
+        }
+        try {
+            return $directory($userId === null);
+        } catch (RegistrationRejected) {
+            return [];
+        }
     }
 }

@@ -55,13 +55,20 @@ final class SecurityHeaders
         ]);
     }
 
+    /** Content Security Policy of files that must never run anything (theme API 1.1, ThemeFileHandler). */
+    public const FILE_SANDBOX = "default-src 'none'; style-src 'unsafe-inline'";
+
     /**
      * @param Request|null $request Null before a request exists (early 503/500): no HSTS then.
      */
     public function apply(Response $response, ?Request $request): Response
     {
         $headers = $response->headers;
-        $headers->set('Content-Security-Policy', $this->contentSecurityPolicy());
+        // A file that carries the sandbox policy (a theme SVG opened directly, theme API 1.1) keeps it; every other
+        // response, whatever it set itself, gets the site policy.
+        if ($headers->get('Content-Security-Policy') !== self::FILE_SANDBOX) {
+            $headers->set('Content-Security-Policy', $this->contentSecurityPolicy());
+        }
         $headers->set('X-Content-Type-Options', 'nosniff');
         // A page may ask for no referrer at all (password reset links, M02.05); everything else gets the default.
         if ($headers->get('Referrer-Policy') !== 'no-referrer') {

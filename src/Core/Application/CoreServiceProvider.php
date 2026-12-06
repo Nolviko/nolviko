@@ -276,7 +276,6 @@ use Nolviko\Modules\Users\Domain\LoginThrottle;
 use Nolviko\Modules\Users\Domain\NoChallenge;
 use Nolviko\Modules\Users\Domain\PasswordHasher;
 use Nolviko\Modules\Users\Domain\RegistrationChallenge;
-use Nolviko\Modules\Users\Domain\RegistrationRejected;
 use Nolviko\Modules\Users\Domain\RememberTokens;
 use Nolviko\Modules\Users\Domain\SecondFactors;
 use Nolviko\Modules\Users\Domain\UserRepository;
@@ -4483,12 +4482,13 @@ final class CoreServiceProvider implements ServiceProvider
                 }
                 $guests = ($siteSettings()->peek('members.guest_online')
                     ?? SiteSettings::DEFAULTS['members.guest_online']) !== 'off';
-                try {
-                    $subject = $subjects()->of($request->request);
-                    $rows = $memberProfiles()->directory($subject, 0, true, '', '', 0, $guests);
-                } catch (RegistrationRejected) {
-                    return [];
-                }
+                $subject = $subjects()->of($request->request);
+                $rows = ThemeDataExtension::onlineFor(
+                    $subject->userId,
+                    $guests,
+                    static fn(bool $guestAllowed): array => $memberProfiles()
+                        ->directory($subject, 0, true, '', '', 0, $guestAllowed),
+                );
 
                 return array_map(
                     static fn(array $row): array => ['username' => (string) $row['username'],

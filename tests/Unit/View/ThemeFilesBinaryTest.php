@@ -19,6 +19,10 @@ final class ThemeFilesBinaryTest extends TestCase
 {
     private const PNG = "\x89PNG\r\n\x1a\n";
 
+    private const SVG = 'http://www.w3.org/2000/svg';
+
+    private const XHTML = 'http://www.w3.org/1999/xhtml';
+
     private TemporaryDirectory $files;
 
     protected function setUp(): void
@@ -93,7 +97,16 @@ final class ThemeFilesBinaryTest extends TestCase
             'xlink' => ['<svg><use xlink:href="data:image/svg+xml,x"/></svg>'],
             'css url' => ['<svg><rect style="fill:url(https://evil.test/x)"/></svg>'],
             'foreign' => ['<svg><foreignObject><p>x</p></foreignObject></svg>'],
-            'not svg' => ['<html><body></body></html>'], 'entity' => ['<!DOCTYPE svg [<!ENTITY x "y">]><svg/>']];
+            'not svg' => ['<html><body></body></html>'], 'entity' => ['<!DOCTYPE svg [<!ENTITY x "y">]><svg/>'],
+            'prefixed script' => ['<svg xmlns="' . self::SVG . '"><x:script xmlns:x="' . self::SVG . '">'
+                . 'alert(1)</x:script></svg>'],
+            'xhtml script' => ['<svg xmlns="' . self::SVG . '"><h:script xmlns:h="' . self::XHTML . '">'
+                . 'alert(1)</h:script></svg>'],
+            'foreign iframe' => ['<svg xmlns="' . self::SVG . '"><s:foreignObject xmlns:s="' . self::SVG . '">'
+                . '<h:iframe xmlns:h="' . self::XHTML . '" src="https://evil.test"/></s:foreignObject></svg>'],
+            'animate motion' => ['<svg xmlns="http://www.w3.org/2000/svg"><animateMotion dur="1s"/></svg>'],
+            'style element' => ['<svg xmlns="http://www.w3.org/2000/svg"><style>@import "x.css";</style></svg>'],
+            'broken xml' => ['<svg xmlns="http://www.w3.org/2000/svg"><g></svg>']];
     }
 
     #[DataProvider('unsafeSvgs')]

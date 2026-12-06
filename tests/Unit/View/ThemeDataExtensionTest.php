@@ -13,6 +13,7 @@ use Nolviko\Core\View\ThemeDataExtension;
 use Nolviko\Modules\Calendar\Infrastructure\CalendarEvents;
 use Nolviko\Modules\Forums\Infrastructure\ForumTotals;
 use Nolviko\Modules\Permissions\Domain\ForumScope;
+use Nolviko\Modules\Users\Domain\RegistrationRejected;
 use Nolviko\Tests\Support\TemporaryDirectory;
 use PHPUnit\Framework\TestCase;
 use Twig\Environment;
@@ -46,7 +47,40 @@ final class ThemeDataExtensionTest extends TestCase
             . '{{ online_members().members[0].username }}');
 
         self::assertSame('1/3Mira', $out);
-        self::assertSame([20], $this->calls['online']);
+        self::assertSame([21], $this->calls['online']);
+    }
+
+    public function testGuestOnlineOffReturnsEmptyForGuests(): void
+    {
+        $calls = [];
+        $directory = function (bool $guestAllowed) use (&$calls): array {
+            $calls[] = $guestAllowed;
+
+            return [['username' => 'Mira', 'url' => '/m']];
+        };
+
+        self::assertSame([], ThemeDataExtension::onlineFor(null, false, $directory));
+        self::assertSame([], $calls);
+        self::assertCount(1, ThemeDataExtension::onlineFor(null, true, $directory));
+        self::assertCount(1, ThemeDataExtension::onlineFor(7, false, $directory));
+        self::assertCount(1, ThemeDataExtension::onlineFor(7, true, $directory));
+        self::assertSame([true, false, false], $calls);
+        self::assertSame([], ThemeDataExtension::onlineFor(7, true, static function (): array {
+            throw new RegistrationRejected(['community_denied']);
+        }));
+    }
+
+    public function testOnlineTotalBeyondTheLimitIsMarked(): void
+    {
+        $twig = new Environment(new ArrayLoader(['t' => '{% set o = online_members(5) %}{{ o.total }}{{ o.more ? "+" }}'
+            . '/{{ o.members|length }}']));
+        $twig->addExtension(new ThemeDataExtension(
+            static fn(int $limit): array => [],
+            static fn(int $limit): array => array_fill(0, min($limit, 25), ['username' => 'x', 'url' => '/x']),
+            static fn(): array => ['threads' => 0, 'posts' => 0, 'members' => 0],
+        ));
+
+        self::assertSame('20+/5', $twig->render('t'));
     }
 
     public function testStats(): void

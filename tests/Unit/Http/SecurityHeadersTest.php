@@ -59,6 +59,20 @@ final class SecurityHeadersTest extends TestCase
         self::assertSame('strict-origin-when-cross-origin', $weak->headers->get('Referrer-Policy'));
     }
 
+    public function testSandboxPolicyOfAFileIsKeptButNothingWeaker(): void
+    {
+        $headers = new SecurityHeaders(CspNonce::generate());
+        $sandbox = "default-src 'none'; style-src 'unsafe-inline'";
+        $file = new Response('<svg/>', 200, ['Content-Security-Policy' => $sandbox]);
+        $weak = new Response('x', 200, ['Content-Security-Policy' => "default-src *; script-src 'unsafe-inline'"]);
+
+        $kept = $headers->apply($file, Request::create('/'))->headers->get('Content-Security-Policy');
+
+        self::assertSame($sandbox, $kept);
+        self::assertStringNotContainsString('*', (string) $headers->apply($weak, Request::create('/'))->headers
+            ->get('Content-Security-Policy'));
+    }
+
     public function testNonceIsRandomAndHeaderSafe(): void
     {
         $nonces = array_map(static fn(): string => CspNonce::generate()->value, range(1, 20));
