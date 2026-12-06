@@ -83,7 +83,7 @@ final readonly class ThemeArchive
                 $kind = ($attributes >> 16) & 0170000;
                 if (
                     isset($seen[strtolower($name)]) || !in_array($kind, [0, 0100000], true)
-                    || ($stat['size'] ?? 262145) > 262144 || ($stat['encryption_method'] ?? 0) !== 0
+                    || ($stat['size'] ?? 524289) > ThemeFiles::limit($name) || ($stat['encryption_method'] ?? 0) !== 0
                 ) {
                     throw new TemplateException('theme_package_invalid');
                 }
@@ -93,16 +93,16 @@ final readonly class ThemeArchive
                     throw new TemplateException('theme_package_invalid');
                 }
                 try {
-                    $body = stream_get_contents($stream, 262145);
+                    $body = stream_get_contents($stream, ThemeFiles::limit($name) + 1);
                 } finally {
                     fclose($stream);
                 }
                 if (
-                    !is_string($body) || strlen($body) > 262144 || strlen($body) !== $stat['size']
-                    || ($bytes += strlen($body)) > 8388608 || !mb_check_encoding($body, 'UTF-8')
+                    !is_string($body) || strlen($body) !== $stat['size'] || ($bytes += strlen($body)) > 8388608
                 ) {
                     throw new TemplateException('theme_package_limit');
                 }
+                ThemeFiles::assertBody($name, $body);
                 $files[$name] = $body;
             }
         } finally {
