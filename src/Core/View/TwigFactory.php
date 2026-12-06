@@ -69,9 +69,9 @@ final class TwigFactory
                 : ($releaseId ?? self::DEVELOPMENT_CACHE) . '-' . hash('sha256', $cacheIdentity)),
         ]);
         $twig->addExtension(new TwigTranslationExtension($translator));
-        if ($themeData !== null) {
-            $twig->addExtension($themeData);
-        }
+        // Theme API 1.1: always registered so theme templates compile at build time; without request-bound sources
+        // (theme builds, mail, tasks) the helpers return empty data.
+        $twig->addExtension($themeData ?? ThemeDataExtension::empty());
         $twig->addExtension(new ViewExtension(
             $nonce,
             $translator,

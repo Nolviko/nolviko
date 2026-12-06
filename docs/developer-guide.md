@@ -102,6 +102,6 @@ use `theme_file('hero.webp')`. Files are served from `/theme-files/<sha256>.<ext
 with `t()` like core messages, with ICU parameters.
 
 **Data helpers.** Read-only, scoped to what the viewer may see, and run only when a template calls them:
-`upcoming_events(limit)` (calendar events: title, url, starts_on, ends_on, days_until; at most 5; events have dates, not
+`upcoming_events(limit)` (calendar events: title, url, starts_on, ends_on, starts (a date for `format_date`), days_until; at most 5; events have dates, not
 times), `online_members(limit)` (total and members: username, url; members who hide their presence never appear;
 guests see nobody when the site hides the online list), `forum_stats()` (threads, posts, members).

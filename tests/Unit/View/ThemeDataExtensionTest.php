@@ -8,10 +8,12 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Nolviko\Core\View\ThemeBuildStore;
 use Nolviko\Core\View\ThemeDataExtension;
 use Nolviko\Modules\Calendar\Infrastructure\CalendarEvents;
 use Nolviko\Modules\Forums\Infrastructure\ForumTotals;
 use Nolviko\Modules\Permissions\Domain\ForumScope;
+use Nolviko\Tests\Support\TemporaryDirectory;
 use PHPUnit\Framework\TestCase;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
@@ -35,6 +37,7 @@ final class ThemeDataExtensionTest extends TestCase
 
         self::assertSame('Now:0;Soon:2;Later:30;1', $out);
         self::assertSame([5], $this->calls['events']);
+        self::assertSame('2026-12-08', $this->render('{{ upcoming_events(3)[1].starts|date("Y-m-d") }}'));
     }
 
     public function testOnlineClampedAndMemoised(): void
@@ -72,6 +75,25 @@ final class ThemeDataExtensionTest extends TestCase
 
         self::assertSame(['threads' => 3, 'posts' => 10], $totals->of(new ForumScope([1])));
         self::assertSame(['threads' => 0, 'posts' => 0], $totals->of(new ForumScope([])));
+    }
+
+    public function testThemeUsingHelpersBuilds(): void
+    {
+        $files = new TemporaryDirectory();
+        $files->write('app/themes/default/theme.json', '{"id":"default","parent":null}');
+        $files->write('app/views/layouts/page.twig', '{% block content %}{% endblock %}');
+        $files->writeCatalog('app/translations/en', 'core', ['core.title' => 'Fixture']);
+        $files->write('storage/marker', 'fixture');
+        $files->write('app/themes/x/theme.json', '{"id":"x","parent":"default"}');
+        $files->write('app/themes/x/views/x/box.twig', '{{ upcoming_events(1)|length }}{{ online_members().total }}'
+            . '{{ forum_stats().threads }}');
+        $builds = new ThemeBuildStore($files->path . '/app', $files->path . '/storage');
+
+        try {
+            self::assertSame('x', $builds->build('x', [], 1)['theme']);
+        } finally {
+            $files->remove();
+        }
     }
 
     private function render(string $template): string

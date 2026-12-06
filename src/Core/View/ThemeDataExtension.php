@@ -38,6 +38,16 @@ final class ThemeDataExtension extends AbstractExtension
     ) {
     }
 
+    /** Helpers without data: theme builds, mail and background tasks compile and render templates that use them. */
+    public static function empty(): self
+    {
+        return new self(
+            static fn(int $limit): array => [],
+            static fn(int $limit): array => [],
+            static fn(): array => ['threads' => 0, 'posts' => 0, 'members' => 0],
+        );
+    }
+
     public function getFunctions(): array
     {
         return [
@@ -47,7 +57,10 @@ final class ThemeDataExtension extends AbstractExtension
         ];
     }
 
-    /** @return list<array{title: string, url: string, starts_on: string, ends_on: string, days_until: int}> */
+    /**
+     * @return list<array{title: string, url: string, starts_on: string, ends_on: string, starts: DateTimeImmutable,
+     *     days_until: int}>
+     */
     public function upcomingEvents(int $limit = 3): array
     {
         if (!isset($this->memo['events'])) {
@@ -56,7 +69,8 @@ final class ThemeDataExtension extends AbstractExtension
             $this->memo['events'] = array_map(static function (array $event) use ($today): array {
                 $start = new DateTimeImmutable($event['starts_on'], new DateTimeZone('UTC'));
 
-                return $event + ['days_until' => $start <= $today ? 0 : (int) $today->diff($start)->days];
+                return $event + ['starts' => $start, 'days_until' => $start <= $today ? 0
+                    : (int) $today->diff($start)->days];
             }, ($this->events)(self::MAX_EVENTS));
         }
 
