@@ -46,6 +46,11 @@ return [
     'admin.themes.override' => 'Theme override (bounded excerpt)',
     'admin.themes.contrast' => 'One or more palette pairs fail text or control contrast limits. Choose more '
         . 'distinct colors.',
+    'admin.themes.settings' => 'Theme settings',
+    'admin.themes.settings_help' => 'Options of the published theme. They change only how this theme looks '
+        . 'and behaves.',
+    'admin.themes.settings_save' => 'Save theme settings',
+    'admin.themes.settings_invalid' => 'A theme setting has a value this theme does not accept.',
     'admin.themes.stale' => 'Another theme was published or this draft changed. Rebuild and review your '
         . 'draft before publishing.',
     'admin.themes.identity_exists' => 'This theme ID is already installed. Use a new immutable ID or update its '

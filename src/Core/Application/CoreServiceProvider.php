@@ -89,7 +89,10 @@ use Nolviko\Core\Updates\SiteAccessLock;
 use Nolviko\Core\View\TemplateRenderer;
 use Nolviko\Core\View\ThemeArchive;
 use Nolviko\Core\View\ThemeBuildStore;
+use Nolviko\Core\View\ThemeMessages;
 use Nolviko\Core\View\ThemePresentation;
+use Nolviko\Core\View\ThemeSettings;
+use Nolviko\Core\View\ThemeSettingsSchema;
 use Nolviko\Core\View\ThemeSlots;
 use Nolviko\Core\View\ThemeTokens;
 use Nolviko\Core\View\TwigFactory;
@@ -710,8 +713,17 @@ final class CoreServiceProvider implements ServiceProvider
                 Closure $adminNotices,
                 Closure $connection,
                 ExtensionRegistry $extensions,
+                Closure $themeSettings,
             ): TemplateRenderer {
                 $selection = $presentation->selection();
+                // Theme API 1.1: settings are read only for a theme that declares some; they enter the cache key.
+                $selection['settings'] = $selection['settings_schema'] === [] ? []
+                    : ThemeSettingsSchema::values(
+                        $selection['settings_schema'],
+                        $request->request === null ? null : $themeSettings()->stored($selection['theme']),
+                    );
+                $translator = $selection['messages'] === [] ? $translator
+                    : new ThemeMessages($translator, $selection['messages']);
                 $logo = static function () use ($siteSettings, $urls): array {
                     $logo = $siteSettings()->logo();
 
@@ -760,7 +772,7 @@ final class CoreServiceProvider implements ServiceProvider
                             'base' => $urls->generate(CoreRoutes::HOME),
                             'board' => $extensions->boardRoute(), 'root' => $root,
                             'theme' => $selection['hash'], 'accent' => $accent, 'censor' => $censored,
-                            'preview' => $selection['preview'],
+                            'preview' => $selection['preview'], 'theme_settings' => $selection['settings'],
                             'bypass' => !$selection['cacheable'],
                             'method' => $request->request->getMethod()];
                     },
@@ -838,7 +850,13 @@ final class CoreServiceProvider implements ServiceProvider
                 CacheFactory::class, new Lazy(RequestSubject::class), ThemeRequest::class, SeoMetadata::class,
                 new Lazy(CommunityNotifications::class), new Lazy(PrivateConversations::class),
                 new Lazy(SiteSettings::class), new Lazy(AdminNotices::class), new Lazy(Connection::class),
-                ExtensionRegistry::class],
+                ExtensionRegistry::class, new Lazy(ThemeSettings::class)],
+        );
+        $services->factory(
+            ThemeSettings::class,
+            static fn(Closure $connection, CacheFactory $caches): ThemeSettings
+                => new ThemeSettings($connection, $caches->namespace('theme-settings')),
+            [new Lazy(Connection::class), CacheFactory::class],
         );
         $services->factory(
             AdminNotices::class,
@@ -929,7 +947,7 @@ final class CoreServiceProvider implements ServiceProvider
             static fn(ThemeBuildStore $builds, ThemePresentation $presentation, RequestSubject $subjects,
                 AdminSession $admin, CsrfTokens $csrf, Session $session, TemplateRenderer $views,
                 MessageTranslator $translator, Router $urls, Connection $connection,
-                PackageUpdates $updates): ThemesHandler
+                PackageUpdates $updates, ThemeSettings $themeSettings): ThemesHandler
                 => new ThemesHandler(
                     $builds,
                     $presentation,
@@ -944,10 +962,11 @@ final class CoreServiceProvider implements ServiceProvider
                     new DbalAdminAudit($connection),
                     $updates,
                     new PackageAssetDownloader(),
+                    $themeSettings,
                 ),
             [ThemeBuildStore::class, ThemePresentation::class, RequestSubject::class, AdminSession::class,
                 CsrfTokens::class, Session::class, TemplateRenderer::class, MessageTranslator::class,
-                Router::class, Connection::class, PackageUpdates::class],
+                Router::class, Connection::class, PackageUpdates::class, ThemeSettings::class],
         );
         $services->factory(
             Connection::class,

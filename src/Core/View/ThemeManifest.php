@@ -6,7 +6,6 @@ namespace Nolviko\Core\View;
 
 use Nolviko\Core\Extensions\ComposerVersionConstraint;
 use Nolviko\Core\Extensions\ExtensionFailure;
-
 use Nolviko\Core\Updates\PackageUpdates;
 
 /** Version-one, bounded theme metadata; a package can never choose a filesystem path as its identity. */

@@ -4,6 +4,23 @@
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 {% if notice %}<p role="status">{{ t('admin.themes.updated') }}</p>{% endif %}
 {% if not fresh %}<p><a href="{{ reauth_url|safe_url }}">{{ t('admin.themes.confirm') }}</a></p>{% endif %}
+{% if fresh and theme_settings is not empty %}
+<h2>{{ t('admin.themes.settings') }}</h2>
+<p>{{ t('admin.themes.settings_help') }}</p>
+<form method="post" action="{{ action|safe_url }}">
+<input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+{% for setting in theme_settings %}<p>
+{% if setting.type == 'boolean' %}<label><input type="checkbox" name="setting[{{ setting.name }}]" value="1"{% if setting.value %} checked{% endif %}> {{ t(setting.label) }}</label>
+{% elseif setting.type == 'choice' %}<label for="theme-setting-{{ setting.name }}">{{ t(setting.label) }}</label>
+<select id="theme-setting-{{ setting.name }}" name="setting[{{ setting.name }}]">{% for option in setting.options %}<option value="{{ option }}"{% if setting.value == option %} selected{% endif %}>{{ t(setting.label ~ '.' ~ option) }}</option>{% endfor %}</select>
+{% elseif setting.type == 'color' %}<label for="theme-setting-{{ setting.name }}">{{ t(setting.label) }}</label>
+<input type="color" id="theme-setting-{{ setting.name }}" name="setting[{{ setting.name }}]" value="{{ setting.value }}">
+{% else %}<label for="theme-setting-{{ setting.name }}">{{ t(setting.label) }}</label>
+<input type="text" id="theme-setting-{{ setting.name }}" name="setting[{{ setting.name }}]" maxlength="80" value="{{ setting.value }}">{% endif %}
+</p>{% endfor %}
+<p><button type="submit" name="action" value="{{ actions.settings }}">{{ t('admin.themes.settings_save') }}</button></p>
+</form>
+{% endif %}
 {% if fresh %}
 <h2>{{ t('admin.themes.draft') }}</h2>
 <form method="post" action="{{ action|safe_url }}" data-admin-progress>

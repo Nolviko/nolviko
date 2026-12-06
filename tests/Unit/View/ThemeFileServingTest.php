@@ -99,8 +99,10 @@ final class ThemeFileServingTest extends TestCase
         $response = (new ThemeFileHandler($this->builds))->handle(Request::create('/'), ['file' => $file]);
 
         self::assertSame('image/svg+xml', $response->headers->get('Content-Type'));
-        self::assertSame("default-src 'none'; style-src 'unsafe-inline'",
-            $response->headers->get('Content-Security-Policy'));
+        self::assertSame(
+            "default-src 'none'; style-src 'unsafe-inline'",
+            $response->headers->get('Content-Security-Policy')
+        );
     }
 
     public function testUnknownHashIs404(): void

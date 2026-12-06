@@ -33,6 +33,9 @@ final class ThemeViewExtension extends AbstractExtension implements GlobalsInter
     {
         return [new TwigFunction('theme_slot', $this->slots->render(...)),
             new TwigFunction('theme_fragment', $this->fragment),
+            // Theme API 1.1: a declared setting of the active theme (null when it declares no such setting).
+            new TwigFunction('theme_setting', fn(string $name): bool|string|null
+                => $this->selection['settings'][$name] ?? null),
             // Theme API 1.1: URL of a font or image of the active theme chain, '' when the theme has none.
             new TwigFunction('theme_file', fn(string $name): string => isset($this->selection['files'][$name])
                 ? $this->filesUrl . '/' . $this->selection['files'][$name] : ''),

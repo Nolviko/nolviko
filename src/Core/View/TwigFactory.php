@@ -110,11 +110,22 @@ final class TwigFactory
         $twig->addFunction(new TwigFunction('forum_icon', static fn(int $id): string => $menuSlots->forumIcon($id)));
         $twig->addFunction(new TwigFunction('main_menu', static fn(array $items): array => $menuSlots->menu($items)));
         $renderer = new TwigRenderer($twig, $renderCache, $renderIdentity, $nonce, $slots, $seo);
-        $twig->addExtension(new ThemeViewExtension($slots, $themeSelection ?? [
+        $twig->addExtension(new ThemeViewExtension(
+            $slots,
+            $themeSelection ?? [
             'css' => ThemeTokens::css([]), 'assets' => [], 'appearance' => 'system',
             'hash' => $cacheIdentity ?? 'default', 'preview' => false,
-        ], $nonce, $appearanceUrl, $renderer->fragment(...), $forumUrl, $viewer, $site, $adminNotices, $homeUrl,
-            ($assetBase === null ? '' : rtrim(($assetBase)(), '/')) . '/theme-files'));
+            ],
+            $nonce,
+            $appearanceUrl,
+            $renderer->fragment(...),
+            $forumUrl,
+            $viewer,
+            $site,
+            $adminNotices,
+            $homeUrl,
+            ($assetBase === null ? '' : rtrim(($assetBase)(), '/')) . '/theme-files'
+        ));
 
         return $renderer;
     }

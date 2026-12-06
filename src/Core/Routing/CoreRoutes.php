@@ -318,8 +318,12 @@ final class CoreRoutes
     {
         return [
             new RouteDefinition(self::ROBOTS, '/robots.txt', ['GET']),
-            new RouteDefinition(self::THEME_FILE, '/theme-files/{file}', ['GET'],
-                ['file' => '[a-f0-9]{64}\.(?:woff2|webp|png|jpg|svg)']),
+            new RouteDefinition(
+                self::THEME_FILE,
+                '/theme-files/{file}',
+                ['GET'],
+                ['file' => '[a-f0-9]{64}\.(?:woff2|webp|png|jpg|svg)']
+            ),
             new RouteDefinition(self::SITEMAP_INDEX, '/sitemap.xml', ['GET']),
             new RouteDefinition(self::SITEMAP_FORUMS, '/sitemaps/forums.xml', ['GET']),
             new RouteDefinition(self::FEED_LATEST, '/feed.xml', ['GET']),

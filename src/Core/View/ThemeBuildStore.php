@@ -48,6 +48,8 @@ final readonly class ThemeBuildStore
         // Theme API 1.1: fonts and images by content hash; a child theme's file wins over a parent's same name.
         $fileIndex = [];
         $fileNames = [];
+        $messages = [];
+        $settingsSchema = [];
         foreach (array_reverse($chain->themes) as $id) {
             $manifest = $catalog->manifest($id);
             if (version_compare(PHP_VERSION, $manifest->data['minimum_php'], '<')) {
@@ -67,6 +69,14 @@ final readonly class ThemeBuildStore
                 throw new TemplateException('theme_tokens_invalid');
             }
             $tokens = array_replace_recursive($tokens, $raw);
+            foreach ($manifest->data['translations'] as $locale) {
+                foreach (self::messages($id, $files['translations/' . $locale . '.json'] ?? null) as $key => $text) {
+                    $messages[$locale][$key] = $text;
+                }
+            }
+            if ($id === $theme) {
+                $settingsSchema = ThemeSettingsSchema::parse($manifest->data['settings'], $id);
+            }
             foreach ($files as $name => $body) {
                 if (ThemeFiles::isBinary($name)) {
                     $sha = hash('sha256', $body);
@@ -95,6 +105,12 @@ final readonly class ThemeBuildStore
             // Only themes with files get these keys, so text-only builds keep their 1.0 hash.
             $data['files'] = $fileIndex;
             $data['file_names'] = $fileNames;
+        }
+        if ($settingsSchema !== []) {
+            $data['settings_schema'] = $settingsSchema;
+        }
+        if ($messages !== []) {
+            $data['messages'] = $messages;
         }
         $hash = ThemeFiles::fingerprint($data);
         $final = $this->directory() . '/build-' . $hash;
@@ -185,6 +201,30 @@ final readonly class ThemeBuildStore
         }
 
         return ['type' => self::TYPES[$match[2]], 'body' => (string) file_get_contents($path)];
+    }
+
+    /**
+     * One theme translation file (theme API 1.1): a flat JSON object of at most 256 strings whose keys all start
+     * with `theme.<id>.`, so a theme can never replace a core or extension message.
+     *
+     * @return array<string, string>
+     */
+    private static function messages(string $id, ?string $json): array
+    {
+        $data = $json === null || strlen($json) > 65536 ? null : json_decode($json, true, 4);
+        if (!is_array($data) || ($data !== [] && array_is_list($data)) || count($data) > 256) {
+            throw new TemplateException('theme_translation_invalid');
+        }
+        foreach ($data as $key => $text) {
+            if (
+                !is_string($key) || !str_starts_with($key, 'theme.' . $id . '.') || strlen($key) > 120
+                || !is_string($text) || strlen($text) > 2000
+            ) {
+                throw new TemplateException('theme_translation_invalid');
+            }
+        }
+
+        return $data;
     }
 
     public function draft(int $owner): ?array

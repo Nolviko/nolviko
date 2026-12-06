@@ -43,6 +43,11 @@ return [
     'admin.themes.override' => 'Tema geçersiz kılması (sınırlı alıntı)',
     'admin.themes.contrast' => 'Bir veya daha fazla renk çifti metin ya da kontrol kontrast sınırını '
         . 'sağlamıyor. Birbirinden daha belirgin renkler seçin.',
+    'admin.themes.settings' => 'Tema ayarları',
+    'admin.themes.settings_help' => 'Yayındaki temanın seçenekleri. Yalnızca bu temanın görünümünü ve '
+        . 'davranışını değiştirir.',
+    'admin.themes.settings_save' => 'Tema ayarlarını kaydet',
+    'admin.themes.settings_invalid' => 'Bir tema ayarında bu temanın kabul etmediği bir değer var.',
     'admin.themes.stale' => 'Başka bir tema yayımlandı veya taslak değişti. Yayımlamadan önce taslağı '
         . 'yeniden oluşturup inceleyin.',
     'admin.themes.identity_exists' => 'Bu tema kimliği zaten yüklü. Yeni bir kalıcı kimlik kullanın veya kaynağı '

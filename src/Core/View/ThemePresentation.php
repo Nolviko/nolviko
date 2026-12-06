@@ -66,6 +66,7 @@ final readonly class ThemePresentation
             'cacheable' => $release !== null,
             'css' => ThemeTokens::css($build['tokens'] ?? []),
             'assets' => $build['assets'] ?? [], 'files' => $build['file_names'] ?? [], 'preview' => $preview,
+            'settings_schema' => $build['settings_schema'] ?? [], 'messages' => $build['messages'] ?? [],
             'appearance' => $this->request->appearance()];
     }
 
