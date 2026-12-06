@@ -126,10 +126,18 @@ final readonly class ThemeArchive
             throw new TemplateException('theme_tokens_invalid');
         }
         ThemeTokens::clean($tokens);
+        // Theme API 1.1: CSS may name the package's own fonts and images as url("files/<name>").
+        $fileNames = [];
+        foreach ($files as $name => $body) {
+            if (ThemeFiles::isBinary($name)) {
+                $fileNames[substr($name, 7)] = hash('sha256', $body) . '.' . pathinfo($name, PATHINFO_EXTENSION);
+            }
+        }
         foreach ($manifest->data['assets'] as $asset) {
             ThemeAssetBuilder::build(
                 $asset,
-                $files['assets/' . $asset] ?? throw new TemplateException('theme_asset_invalid')
+                $files['assets/' . $asset] ?? throw new TemplateException('theme_asset_invalid'),
+                $fileNames,
             );
         }
         $stage = $this->builds->directory() . '/import-' . bin2hex(random_bytes(12));

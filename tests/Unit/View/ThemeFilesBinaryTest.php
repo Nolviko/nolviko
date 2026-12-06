@@ -125,6 +125,15 @@ final class ThemeFilesBinaryTest extends TestCase
         $archive->import($this->zip(['assets/bad.svg' => '<svg onload="x()"/>'], 'y'));
     }
 
+    public function testArchiveImportAcceptsCssUsingItsOwnFiles(): void
+    {
+        $archive = new ThemeArchive(new ThemeBuildStore($this->files->path . '/app', $this->files->path . '/storage'));
+        $zip = $this->zip(['assets/x.css' => 'b{background:url("files/p.svg")}',
+            'assets/p.svg' => '<svg xmlns="http://www.w3.org/2000/svg"/>'], 'z', '"assets":["x.css"]');
+
+        self::assertSame('z', $archive->import($zip));
+    }
+
     /** @param array<string, string> $files */
     private function theme(array $files): void
     {
@@ -135,12 +144,13 @@ final class ThemeFilesBinaryTest extends TestCase
     }
 
     /** @param array<string, string> $files */
-    private function zip(array $files, string $id = 'x'): string
+    private function zip(array $files, string $id = 'x', string $extra = ''): string
     {
         $path = $this->files->path . '/' . $id . '.zip';
         $zip = new ZipArchive();
         $zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-        $zip->addFromString('theme.json', '{"id":"' . $id . '","parent":"default"}');
+        $zip->addFromString('theme.json', '{"id":"' . $id . '","parent":"default"' . ($extra === '' ? '' : ',' . $extra)
+            . '}');
         foreach ($files as $name => $body) {
             $zip->addFromString($name, $body);
         }

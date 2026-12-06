@@ -318,6 +318,8 @@ final class FrontControllerTest extends TestCase
                 CoreRoutes::CALENDAR,
                 // Its key and extension requirements are not numeric; covered by its own handler.
                 CoreRoutes::SITE_IMAGE,
+                // A sha256 file name; covered by ThemeFileServingTest (theme API 1.1).
+                CoreRoutes::THEME_FILE,
             ];
 
             if (in_array($definition->name, $needsDatabase, true)) {

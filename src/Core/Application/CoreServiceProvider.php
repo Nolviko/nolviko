@@ -871,6 +871,11 @@ final class CoreServiceProvider implements ServiceProvider
                 new Lazy(CalendarEvents::class), new Lazy(MemberProfiles::class)],
         );
         $services->factory(
+            CalendarEvents::class,
+            static fn(Connection $db): CalendarEvents => new CalendarEvents($db),
+            [Connection::class],
+        );
+        $services->factory(
             ThemeSettings::class,
             static fn(Closure $connection, CacheFactory $caches): ThemeSettings
                 => new ThemeSettings($connection, $caches->namespace('theme-settings')),
