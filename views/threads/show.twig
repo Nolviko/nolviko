@@ -24,8 +24,8 @@
 
 {% block content %}
 {{ theme_slot('thread.header.before') }}
-<nav class="crumb" aria-label="{{ t('core.nav.breadcrumb') }}"><a href="{{ forum_home_url|safe_url }}">{{ t('forums.show.back') }}</a>{% for step in trail|default([]) %}<span aria-hidden="true">/</span>{% if step.url %}<a href="{{ step.url|safe_url }}"><bdi>{{ step.title }}</bdi></a>{% else %}<span><bdi>{{ step.title }}</bdi></span>{% endif %}{% endfor %}</nav>
-<h1 dir="auto">{% if labels.prefix|default(null) %}<span class="{{ labels.prefix.class }} title-prefix"><bdi>{{ labels.prefix.label }}</bdi></span> {% endif %}{{ title|censor }}</h1>
+{% block thread_header %}<nav class="crumb" aria-label="{{ t('core.nav.breadcrumb') }}"><a href="{{ forum_home_url|safe_url }}">{{ t('forums.show.back') }}</a>{% for step in trail|default([]) %}<span aria-hidden="true">/</span>{% if step.url %}<a href="{{ step.url|safe_url }}"><bdi>{{ step.title }}</bdi></a>{% else %}<span><bdi>{{ step.title }}</bdi></span>{% endif %}{% endfor %}</nav>
+<h1 dir="auto">{% if labels.prefix|default(null) %}<span class="{{ labels.prefix.class }} title-prefix"><bdi>{{ labels.prefix.label }}</bdi></span> {% endif %}{{ title|censor }}</h1>{% endblock thread_header %}
 {# Pagination, shown above and below the posts like phpBB, MyBB and SMF. #}
 {% set pager %}{% if links is not empty %}<nav aria-label="{{ t('threads.show.pages', {page: page, pages: pages}) }}">
 <ul class="pagination">
@@ -85,13 +85,13 @@
 {% if posts is empty %}
 <div class="panel empty"><p>{{ t('threads.show.empty') }}</p></div>
 {% else %}
-<div class="panel posts">
+{% block post_list %}<div class="panel posts">
 {% for post in posts %}
 {{ theme_fragment('components/post.twig', {post: post}) }}
 {% if community_extras[post.id]|default(null) %}{% include 'community/post_extras.twig' with {extra: community_extras[post.id], tools: tools|default(null), thread_id: thread_id, csrf_field: csrf_field|default(null), csrf_token: csrf_token|default(null)} only %}{% endif %}
 {{ theme_slot('thread.post.after', {position: loop.index}) }}
 {% endfor %}
-</div>
+</div>{% endblock post_list %}
 {{ theme_slot('thread.posts.after') }}
 {% endif %}
 <div class="thread-bar thread-bar-end">

@@ -26,9 +26,9 @@
 <ul class="forum-index">
 {% for forum in forums %}
 {% if forum.category %}
-<li class="forum-depth-{{ forum.depth }} forum-category"><h2><bdi>{{ forum.title }}</bdi></h2></li>
+{% block category %}<li class="forum-depth-{{ forum.depth }} forum-category"><h2><bdi>{{ forum.title }}</bdi></h2></li>{% endblock category %}
 {% else %}
-<li class="forum-depth-{{ forum.depth }} frow{{ forum.depth > 1 ? ' frow-sub' : '' }}">
+{% block forum_row %}<li class="forum-depth-{{ forum.depth }} frow{{ forum.depth > 1 ? ' frow-sub' : '' }}">
 <div class="frow-name">
 {% set icon = forum_icon(forum.id) %}{% if icon %}<img class="ftile-image" src="{{ icon|safe_url }}" width="56" height="56" alt="" loading="lazy">{% else %}<span class="ftile" aria-hidden="true">{{ forum.title|first }}</span>{% endif %}
 <div class="frow-text">{% if forum.depth == 0 %}<h2>{% else %}<h3>{% endif %}<a href="{{ forum.url|safe_url }}"><bdi>{{ forum.title }}</bdi></a>{% if forum.depth == 0 %}</h2>{% else %}</h3>{% endif %}
@@ -50,7 +50,7 @@
 {% if forum.newThreadUrl is not null %}
 <a class="btn btn-g btn-sm" href="{{ forum.newThreadUrl|safe_url }}">{{ t('forums.index.new_thread') }}</a>
 {% else %}<span aria-hidden="true"></span>{% endif %}
-</li>
+</li>{% endblock forum_row %}
 {% endif %}
 {{ theme_slot('forum.row.after', {position: loop.index}) }}
 {% endfor %}

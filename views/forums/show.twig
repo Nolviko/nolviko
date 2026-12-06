@@ -52,7 +52,7 @@
 {% else %}
 <ul class="panel thread-list">
 {% for thread in threads %}
-<li class="trow thread{{ thread.sticky ? ' thread-sticky' : '' }}{{ thread.moved ? ' thread-moved' : '' }}{{ thread.unread ? ' t-unread' : '' }}{{ thread.status is not null ? ' thread-' ~ thread.status : '' }}">
+{% block thread_row %}<li class="trow thread{{ thread.sticky ? ' thread-sticky' : '' }}{{ thread.moved ? ' thread-moved' : '' }}{{ thread.unread ? ' t-unread' : '' }}{{ thread.status is not null ? ' thread-' ~ thread.status : '' }}">
 <span class="av c{{ (thread.authorName ?? '')|length % 5 + 1 }}" aria-hidden="true">{{ (thread.authorName ?? '?')|first }}</span>
 <div class="trow-main">
 <div class="trow-title">
@@ -69,7 +69,7 @@
 </div>
 {% if thread.replies|default(null) is not null %}<div class="stat"><b>{{ thread.replies|format_number }}</b><span>{{ t('forums.show.replies', {count: thread.replies}) }}</span></div>{% endif %}
 {% if thread.views|default(null) is not null %}<div class="stat"><b>{{ thread.views|format_number }}</b><span>{{ t('forums.show.views', {count: thread.views}) }}</span></div>{% endif %}
-</li>
+</li>{% endblock thread_row %}
 {{ theme_slot('forum.thread.after', {position: loop.index}) }}
 {% endfor %}
 </ul>

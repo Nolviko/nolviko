@@ -18,7 +18,7 @@
 {% else %}
 <ul class="panel thread-list">
 {% for discussion in discussions %}
-<li class="trow{{ discussion.unread ? ' t-unread' : '' }}">
+{% block discussion_row %}<li class="trow{{ discussion.unread ? ' t-unread' : '' }}">
 <span class="av c{{ (discussion.authorName ?? '')|length % 5 + 1 }}" aria-hidden="true">{{ (discussion.authorName ?? '?')|first }}</span>
 <div class="trow-main">
 <div class="trow-title">
@@ -36,7 +36,7 @@
 </div>
 <div class="stat"><b>{{ discussion.replies|format_number }}</b><span>{{ t('forums.show.replies', {count: discussion.replies}) }}</span></div>
 {% if discussion.views is not null %}<div class="stat"><b>{{ discussion.views|format_number }}</b><span>{{ t('forums.show.views', {count: discussion.views}) }}</span></div>{% endif %}
-</li>
+</li>{% endblock discussion_row %}
 {% endfor %}
 </ul>
 {% endif %}

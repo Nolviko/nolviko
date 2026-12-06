@@ -59,16 +59,16 @@
 {% if viewer.moderator %}{% set menu_items = menu_items|merge([{id: 'moderation', label: t('core.nav.moderation'), url: path('moderation.queue')}]) %}{% endif %}
 {% if viewer.admin %}{% set menu_items = menu_items|merge([{id: 'admin', label: t('core.nav.admin'), url: path('admin.dashboard')}]) %}{% endif %}
 {% set menu_items = main_menu(menu_items) %}
-<nav class="top-nav" aria-label="{{ t('core.nav.label') }}">
+{% block primary_nav %}<nav class="top-nav" aria-label="{{ t('core.nav.label') }}">
 {% for item in menu_items %}{% if item.children is empty %}<a href="{{ item.url|safe_url }}"><bdi>{{ item.label }}</bdi></a>
 {% else %}<details class="nav-drop"><summary><bdi>{{ item.label }}</bdi></summary><div class="nav-drop-panel">{% if item.url %}<a href="{{ item.url|safe_url }}"><bdi>{{ item.label }}</bdi></a>{% endif %}{% for child in item.children %}<a href="{{ child.url|safe_url }}"><bdi>{{ child.label }}</bdi></a>{% endfor %}</div></details>
 {% endif %}{% endfor %}
-</nav>
+</nav>{% endblock primary_nav %}
 <form class="top-search" method="get" action="{{ path('search.posts')|safe_url }}" role="search">
 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
 <input type="search" name="q" placeholder="{{ t('core.nav.search') }}" aria-label="{{ t('core.nav.search') }}">
 </form>
-<div class="top-act">
+{% block user_menu %}<div class="top-act">
 {% if viewer.signed_in %}
 <a class="icon-btn" href="{{ path('community', {section: 'notifications'})|safe_url }}" aria-label="{{ viewer.notifications > 0 ? t('core.nav.notifications_unread', {count: viewer.notifications}) : t('core.nav.notifications') }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>{% if viewer.notifications > 0 %}<span class="badge" aria-hidden="true">{{ viewer.notifications >= 10 ? '9+' : viewer.notifications }}</span>{% endif %}</a>
 <a class="icon-btn" href="{{ path('conversations.index')|safe_url }}" aria-label="{{ viewer.messages > 0 ? t('core.nav.messages_unread', {count: viewer.messages}) : t('core.nav.messages') }}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"></path></svg>{% if viewer.messages > 0 %}<span class="badge" aria-hidden="true">{{ viewer.messages >= 10 ? '9+' : viewer.messages }}</span>{% endif %}</a>
@@ -88,7 +88,7 @@
 {% if not viewer.signed_in %}<a href="{{ path('auth.login')|safe_url }}">{{ t('core.nav.login') }}</a>{% endif %}
 </nav>
 </details>
-</div>
+</div>{% endblock user_menu %}
 </div>
 </header>
 {% endblock %}
@@ -96,7 +96,7 @@
 {% if theme_preview %}<p class="theme-preview" role="status">{{ t('core.theme.preview') }}</p>{% endif %}
 {% if site.announcement|default('') %}<aside class="site-announcement" aria-label="{{ t('core.announcement.label') }}"><p dir="auto">{{ site.announcement }}</p></aside>{% endif %}
 {% block content_before %}{{ theme_slot('layout.content.before') }}{% endblock %}
-<main id="main-content" tabindex="-1"{% if block('main_class') is defined %} class="{{ block('main_class') }}"{% endif %}>{% block content %}{% endblock %}</main>
+<main id="main-content" tabindex="-1"{% if block('main_class') is defined %} class="{{ block('main_class') }}"{% endif %}>{% block content %}{% endblock %}</main>{% block sidebar %}{% endblock sidebar %}
 {% block content_after %}{{ theme_slot('layout.content.after') }}{% endblock %}
 {% block footer %}
 <footer class="site-footer">

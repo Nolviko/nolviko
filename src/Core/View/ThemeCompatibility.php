@@ -17,8 +17,10 @@ final class ThemeCompatibility
             $template = substr($name, 6);
             $upstream = $core[$template] ?? '';
             $recorded = $manifest->data['upstream'][$template] ?? null;
+            // Theme API 1.1: blocks added to a core template do not change it for a theme that recorded the template
+            // before them (ThemeBlocks::strip).
             $status = $recorded === null ? 'untracked' : (hash_equals($recorded, hash('sha256', $upstream))
-                ? 'compatible' : 'changed');
+                || hash_equals($recorded, hash('sha256', ThemeBlocks::strip($upstream))) ? 'compatible' : 'changed');
             $rows[] = ['template' => $template, 'status' => $status,
                 'upstream' => mb_substr($upstream, 0, 12000), 'override' => mb_substr($body, 0, 12000)];
         }
