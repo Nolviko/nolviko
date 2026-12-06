@@ -11,6 +11,10 @@ use Throwable;
 /** Immutable validated snapshots and a single atomic activation pointer; a failed build cannot replace it. */
 final readonly class ThemeBuildStore
 {
+    /** Content types of theme files (theme API 1.1). */
+    private const TYPES = ['woff2' => 'font/woff2', 'webp' => 'image/webp', 'png' => 'image/png',
+        'jpg' => 'image/jpeg', 'svg' => 'image/svg+xml'];
+
     public function __construct(public string $root, public string $storage)
     {
     }
@@ -41,6 +45,9 @@ final readonly class ThemeBuildStore
         $assets = [];
         $warnings = [];
         $sourceBytes = 0;
+        // Theme API 1.1: fonts and images by content hash; a child theme's file wins over a parent's same name.
+        $fileIndex = [];
+        $fileNames = [];
         foreach (array_reverse($chain->themes) as $id) {
             $manifest = $catalog->manifest($id);
             if (version_compare(PHP_VERSION, $manifest->data['minimum_php'], '<')) {
@@ -60,9 +67,16 @@ final readonly class ThemeBuildStore
                 throw new TemplateException('theme_tokens_invalid');
             }
             $tokens = array_replace_recursive($tokens, $raw);
+            foreach ($files as $name => $body) {
+                if (ThemeFiles::isBinary($name)) {
+                    $sha = hash('sha256', $body);
+                    $fileIndex[$sha] = ['theme' => $id, 'name' => $name];
+                    $fileNames[substr($name, 7)] = $sha . '.' . pathinfo($name, PATHINFO_EXTENSION);
+                }
+            }
             foreach ($manifest->data['assets'] as $asset) {
                 $body = $files['assets/' . $asset] ?? throw new TemplateException('theme_asset_invalid');
-                $assets[$id . '/' . $asset] = ThemeAssetBuilder::build($asset, $body);
+                $assets[$id . '/' . $asset] = ThemeAssetBuilder::build($asset, $body, $fileNames);
             }
             foreach (ThemeCompatibility::report($manifest, $files, $core) as $row) {
                 if ($row['status'] !== 'compatible') {
@@ -77,6 +91,11 @@ final readonly class ThemeBuildStore
             'core_hash' => ThemeFiles::fingerprint($core),
             'release' => ReleaseId::fromFile($this->root . '/config/release.php'), 'warnings' => $warnings,
             'assets' => $assets, 'source_hash' => ThemeFiles::fingerprint($sources)];
+        if ($fileIndex !== []) {
+            // Only themes with files get these keys, so text-only builds keep their 1.0 hash.
+            $data['files'] = $fileIndex;
+            $data['file_names'] = $fileNames;
+        }
         $hash = ThemeFiles::fingerprint($data);
         $final = $this->directory() . '/build-' . $hash;
         if (!is_dir($final)) {
@@ -130,10 +149,42 @@ final readonly class ThemeBuildStore
                 ThemeBuildCleanup::remove($this->directory(), $stage);
             }
         }
+        foreach ($fileIndex as $sha => $entry) {
+            $this->atomic('files/' . $sha . '.json', ['build' => $hash] + $entry);
+        }
         $draft = ['build' => $hash, 'owner' => $owner, 'theme' => $theme, 'tokens' => $tokens,
             'base' => $this->pointer(), 'warnings' => count($warnings)];
         $this->atomic('draft-' . $owner . '.json', $draft);
         return $draft;
+    }
+
+    /**
+     * A theme font or image by `<sha256>.<extension>` (theme API 1.1), or null. The index entry names the build that
+     * holds it; the bytes are re-hashed before they are served, so a changed or swapped file is never returned.
+     *
+     * @return array{type: string, body: string}|null
+     */
+    public function servedFile(string $file): ?array
+    {
+        if (preg_match('/^([a-f0-9]{64})\.(woff2|webp|png|jpg|svg)$/D', $file, $match) !== 1) {
+            return null;
+        }
+        $index = $this->directory() . '/files/' . $match[1] . '.json';
+        $entry = is_file($index) && !is_link($index) ? json_decode((string) file_get_contents($index), true, 4) : null;
+        if (
+            !is_array($entry) || !is_string($entry['build'] ?? null) || !is_string($entry['theme'] ?? null)
+            || !is_string($entry['name'] ?? null) || preg_match('/^[a-f0-9]{64}$/D', $entry['build']) !== 1
+            || preg_match(ThemeChain::ID_PATTERN, $entry['theme']) !== 1 || !ThemeFiles::isBinary($entry['name'])
+            || pathinfo($entry['name'], PATHINFO_EXTENSION) !== $match[2]
+        ) {
+            return null;
+        }
+        $path = $this->directory() . '/build-' . $entry['build'] . '/themes/' . $entry['theme'] . '/' . $entry['name'];
+        if (!is_file($path) || is_link($path) || hash_file('sha256', $path) !== $match[1]) {
+            return null;
+        }
+
+        return ['type' => self::TYPES[$match[2]], 'body' => (string) file_get_contents($path)];
     }
 
     public function draft(int $owner): ?array

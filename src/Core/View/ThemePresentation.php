@@ -65,7 +65,8 @@ final readonly class ThemePresentation
             'hash' => $build['hash'] ?? 'default-' . ($release ?? 'dev'),
             'cacheable' => $release !== null,
             'css' => ThemeTokens::css($build['tokens'] ?? []),
-            'assets' => $build['assets'] ?? [], 'preview' => $preview, 'appearance' => $this->request->appearance()];
+            'assets' => $build['assets'] ?? [], 'files' => $build['file_names'] ?? [], 'preview' => $preview,
+            'appearance' => $this->request->appearance()];
     }
 
     public function preview(int $owner, string $hash): void

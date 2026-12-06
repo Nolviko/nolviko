@@ -11,6 +11,9 @@ final class CoreRoutes
 {
     public const ROBOTS = 'seo.robots';
 
+    /** Theme API 1.1 (2026-12-06): fonts and images of themes, by content hash. */
+    public const THEME_FILE = 'core.theme_file';
+
     public const SITEMAP_INDEX = 'seo.sitemap_index';
 
     public const SITEMAP_FORUMS = 'seo.sitemap_forums';
@@ -315,6 +318,8 @@ final class CoreRoutes
     {
         return [
             new RouteDefinition(self::ROBOTS, '/robots.txt', ['GET']),
+            new RouteDefinition(self::THEME_FILE, '/theme-files/{file}', ['GET'],
+                ['file' => '[a-f0-9]{64}\.(?:woff2|webp|png|jpg|svg)']),
             new RouteDefinition(self::SITEMAP_INDEX, '/sitemap.xml', ['GET']),
             new RouteDefinition(self::SITEMAP_FORUMS, '/sitemaps/forums.xml', ['GET']),
             new RouteDefinition(self::FEED_LATEST, '/feed.xml', ['GET']),

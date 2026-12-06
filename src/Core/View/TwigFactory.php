@@ -113,7 +113,8 @@ final class TwigFactory
         $twig->addExtension(new ThemeViewExtension($slots, $themeSelection ?? [
             'css' => ThemeTokens::css([]), 'assets' => [], 'appearance' => 'system',
             'hash' => $cacheIdentity ?? 'default', 'preview' => false,
-        ], $nonce, $appearanceUrl, $renderer->fragment(...), $forumUrl, $viewer, $site, $adminNotices, $homeUrl));
+        ], $nonce, $appearanceUrl, $renderer->fragment(...), $forumUrl, $viewer, $site, $adminNotices, $homeUrl,
+            ($assetBase === null ? '' : rtrim(($assetBase)(), '/')) . '/theme-files'));
 
         return $renderer;
     }

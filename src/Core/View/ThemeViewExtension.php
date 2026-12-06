@@ -25,6 +25,7 @@ final class ThemeViewExtension extends AbstractExtension implements GlobalsInter
         private readonly ?Closure $site = null,
         private readonly ?Closure $adminNotices = null,
         private readonly ?string $homeUrl = null,
+        private readonly string $filesUrl = '/theme-files',
     ) {
     }
 
@@ -32,6 +33,9 @@ final class ThemeViewExtension extends AbstractExtension implements GlobalsInter
     {
         return [new TwigFunction('theme_slot', $this->slots->render(...)),
             new TwigFunction('theme_fragment', $this->fragment),
+            // Theme API 1.1: URL of a font or image of the active theme chain, '' when the theme has none.
+            new TwigFunction('theme_file', fn(string $name): string => isset($this->selection['files'][$name])
+                ? $this->filesUrl . '/' . $this->selection['files'][$name] : ''),
             // beta.17: notices for the top of admin pages, computed only when an admin layout asks for them.
             new TwigFunction('admin_notices', fn(): array => $this->adminNotices === null ? []
                 : ($this->adminNotices)())];
@@ -44,6 +48,7 @@ final class ThemeViewExtension extends AbstractExtension implements GlobalsInter
         $scripts = '';
         foreach ($this->selection['assets'] as $name => $body) {
             if (str_ends_with($name, '.css')) {
+                $body = str_replace(ThemeAssetBuilder::FILES, $this->filesUrl, $body);
                 $css .= '<style nonce="' . $nonce . '">' . $body . '</style>';
             } else {
                 $scripts .= '<script nonce="' . $nonce . '">' . $body . '</script>';

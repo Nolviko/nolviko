@@ -50,6 +50,7 @@ use Nolviko\Core\Http\MaintenanceGuard;
 use Nolviko\Core\Http\ResponseCookies;
 use Nolviko\Core\Http\SeoMetadata;
 use Nolviko\Core\Http\SiteClosedGuard;
+use Nolviko\Core\Http\ThemeFileHandler;
 use Nolviko\Core\Http\ThemeRequest;
 use Nolviko\Core\Installer\DatabaseSetup;
 use Nolviko\Core\Installer\FreshInstallDefaults;
@@ -501,6 +502,11 @@ final class CoreServiceProvider implements ServiceProvider
             ),
             [Connection::class, PrivateMedia::class, RequestSubject::class, AdminSession::class, CsrfTokens::class,
                 MessageTranslator::class, TemplateRenderer::class, Router::class],
+        );
+        $services->factory(
+            ThemeFileHandler::class,
+            static fn(ThemeBuildStore $builds): ThemeFileHandler => new ThemeFileHandler($builds),
+            [ThemeBuildStore::class],
         );
         $services->factory(
             CalendarHandler::class,
@@ -4113,10 +4119,12 @@ final class CoreServiceProvider implements ServiceProvider
                 Closure $siteImage,
                 Closure $attachmentsAdmin,
                 Closure $calendar,
+                Closure $themeFiles,
             ): Kernel => new Kernel(
                 $router,
                 [
                     CoreRoutes::ROBOTS => $seoHandler,
+                    CoreRoutes::THEME_FILE => $themeFiles,
                     CoreRoutes::SITEMAP_INDEX => $seoHandler,
                     CoreRoutes::SITEMAP_FORUMS => $seoHandler,
                     CoreRoutes::SITEMAP_THREADS => $seoHandler,
@@ -4389,6 +4397,7 @@ final class CoreServiceProvider implements ServiceProvider
                 new Lazy(SiteImageHandler::class),
                 new Lazy(AttachmentsAdminHandler::class),
                 new Lazy(CalendarHandler::class),
+                new Lazy(ThemeFileHandler::class),
             ],
         );
     }

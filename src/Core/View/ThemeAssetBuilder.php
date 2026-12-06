@@ -7,7 +7,16 @@ namespace Nolviko\Core\View;
 /** Generated token CSS is minified by construction; trusted asset bodies retain their language semantics. */
 final class ThemeAssetBuilder
 {
-    public static function build(string $name, string $source): string
+    /** Placeholder for the theme-files URL in built CSS, replaced at render time (ThemeViewExtension). */
+    public const FILES = '__NOLVIKO_THEME_FILES__';
+
+    private const FILE_URL = '~url\(\s*(["\']?)files/([a-z][a-z0-9.-]{0,79}\.(?:woff2|webp|png|jpg|svg))\1\s*\)~';
+
+    /**
+     * @param array<string, string> $files Theme API 1.1: file name under assets/ => `<sha256>.<extension>`; CSS may
+     *     use `url("files/<name>")` for these and nothing else.
+     */
+    public static function build(string $name, string $source, array $files = []): string
     {
         if (
             strlen($source) > 262144 || !mb_check_encoding($source, 'UTF-8') || str_contains($source, "\0")
@@ -19,10 +28,18 @@ final class ThemeAssetBuilder
             str_ends_with($name, '.css')
             && preg_match(
                 '~@import|url\s*\(|expression\s*\(|javascript:|(?<![a-z-])behavior\s*:|\\\\~i',
-                self::checked($name, $source),
+                self::checked($name, (string) preg_replace(self::FILE_URL, '', $source)),
             ) === 1
         ) {
             throw new TemplateException('theme_asset_invalid');
+        }
+        if (str_ends_with($name, '.css')) {
+            $source = (string) preg_replace_callback(
+                self::FILE_URL,
+                static fn(array $m): string => 'url("' . self::FILES . '/'
+                    . ($files[$m[2]] ?? throw new TemplateException('theme_asset_invalid')) . '")',
+                $source,
+            );
         }
         // JavaScript strings, regexps and automatic semicolon insertion stay byte-for-byte intact.
         // CSS uses a conservative state machine; generated token CSS is already compact.
