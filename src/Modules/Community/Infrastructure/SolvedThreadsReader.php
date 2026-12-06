@@ -18,7 +18,7 @@ interface SolvedThreadsReader
 
     /**
      * @param list<int> $forumIds Forums the caller already shows (permission-filtered).
-     * @return array<int, int> Forum id => solved visible threads; question forums only.
+     * @return array<int, int> Forum id => solved visible threads, 0 included; question forums only.
      */
     public function counts(array $forumIds): array;
 

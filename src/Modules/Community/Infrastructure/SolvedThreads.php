@@ -54,14 +54,14 @@ final class SolvedThreads implements SolvedThreadsReader
         }
 
         $counts = [];
+        // One row per question forum, 0 included, so themes can tell a question forum without answers yet.
         $rows = $this->db->fetchAllAssociative(
-            'SELECT t.forum_id, COUNT(*) AS solved FROM thread_solutions s '
-                . 'INNER JOIN threads t ON t.id = s.thread_id '
-                . 'INNER JOIN forums f ON f.id = t.forum_id '
+            'SELECT f.id AS forum_id, (SELECT COUNT(*) FROM threads t '
+                . 'INNER JOIN thread_solutions s ON s.thread_id = t.id '
                 . 'INNER JOIN posts p ON p.id = s.post_id AND p.thread_id = t.id '
-                . 'WHERE t.forum_id IN (?) AND f.is_questions = 1 '
-                . "AND t.status = 'visible' AND t.deleted_at IS NULL AND t.moved_to_thread_id IS NULL "
-                . "AND p.status = 'visible' AND p.deleted_at IS NULL GROUP BY t.forum_id",
+                . "WHERE t.forum_id = f.id AND t.status = 'visible' AND t.deleted_at IS NULL "
+                . "AND t.moved_to_thread_id IS NULL AND p.status = 'visible' AND p.deleted_at IS NULL) AS solved "
+                . 'FROM forums f WHERE f.id IN (?) AND f.is_questions = 1',
             [array_values(array_map('intval', $forumIds))],
             [ArrayParameterType::INTEGER],
         );

@@ -49,8 +49,8 @@ final class SolvedThreadsTest extends TestCase
             'email' => 'a@example.test', 'email_normalized' => 'a@example.test', 'password_hash' => 'unused',
             'status' => 'active', 'created_at' => $this->now, 'updated_at' => $this->now]);
 
-        // Forums 1 and 2 are question forums, 3 is an ordinary forum.
-        foreach ([1 => 1, 2 => 1, 3 => 0] as $forum => $questions) {
+        // Forums 1, 2 and 4 are question forums (4 has no threads), 3 is an ordinary forum.
+        foreach ([1 => 1, 2 => 1, 3 => 0, 4 => 1] as $forum => $questions) {
             $this->db->insert('forums', ['id' => $forum, 'type' => 'forum', 'title' => 'F' . $forum,
                 'slug' => 'f' . $forum, 'is_questions' => $questions, 'created_at' => $this->now,
                 'updated_at' => $this->now]);
@@ -111,6 +111,12 @@ final class SolvedThreadsTest extends TestCase
         self::assertSame([1 => 1], $this->solved->counts([1]));
         self::assertSame([1 => 1, 2 => 1], $this->sorted($this->solved->counts([1, 2, 3])));
         self::assertSame([], $this->solved->counts([]));
+    }
+
+    /** A question forum without solved threads reads 0 (not null), so themes can tell it from ordinary forums. */
+    public function testCountsZeroForQuestionForumWithoutSolutions(): void
+    {
+        self::assertSame([4 => 0], $this->solved->counts([3, 4]));
     }
 
     public function testCountsSkipHiddenAndMovedThreads(): void
