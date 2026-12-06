@@ -55,11 +55,11 @@ A child theme's theme.json can inherit all default templates and assets. Add ove
 }
 ```
 
-## Writing a theme (theme API 1.1)
+## Writing a theme (theme API 1.2)
 
 A theme is a folder (shipped as a ZIP) under `themes/<id>/` with `theme.json`, optional `tokens.json`, Twig overrides
 in `views/`, files in `assets/` and messages in `translations/`. Themes are trusted Twig, CSS and JavaScript; they never
-contain PHP. Lobby, the official gaming theme, is a complete example.
+contain PHP. Lobby (gaming) and Beacon (support help centre) are complete examples.
 
 **theme.json.** Besides `id`, `parent`, `version`, `engine` (1), `minimum_php`, `assets` (CSS and JS inlined in every
 page) and `upstream`, API 1.1 adds:
@@ -89,7 +89,7 @@ choice) reads as the default.
 
 Stable blocks (version 1): `layouts/page.twig` head, header, primary_nav, user_menu, content, sidebar (empty by
 default), footer; `forums/index.twig` category, forum_row; `forums/show.twig` thread_row; `forums/discussions.twig`
-discussion_row; `threads/show.twig` thread_header, post_list; `components/post.twig` post_author, post_header,
+discussion_row; `threads/show.twig` thread_header, thread_solution (empty, before the posts; 1.2), post_list; `components/post.twig` post_author, post_header,
 post_body, post_footer. Renaming or removing one is a breaking change of the theme API.
 
 **Files.** `assets/` may hold fonts (`.woff2`) and images (`.webp`, `.png`, `.jpg`, `.svg`), at most 512 KiB each
@@ -105,3 +105,17 @@ with `t()` like core messages, with ICU parameters.
 `upcoming_events(limit)` (calendar events: title, url, starts_on, ends_on, starts (a date for `format_date`), days_until; at most 5; events have dates, not
 times), `online_members(limit)` (total, counted up to 20, and `more` when even more are online; members: username, url; members who hide their presence never appear;
 guests see nobody when the site hides the online list), `forum_stats()` (threads, posts, members).
+
+**Questions and answers (1.2).** In question forums (Admin -> Forums, "questions") members can accept an answer.
+Themes can show it: thread rows in `forums/show.twig` and rows in `forums/discussions.twig` have `question` (the forum
+is a question forum) and `solved` (it has a visible accepted answer); board-index forum rows have `solvedCount` (null
+outside question forums the viewer can read). The thread page has `solution`: null, or `id`, `author`, `created_at`,
+`html` (the rendered post, already safe), `url` (link to the post) and `on_page`. Two more helpers list threads from
+forums the viewer can read, at most 10: `popular_threads(limit = 5, solved = false)` (most viewed; with `solved` only
+solved questions) and `unanswered_threads(limit = 5)` (questions without a reply, newest first). Each item has title,
+url, forum, forum_url, replies, views, solved and last_activity (a date or null).
+
+```twig
+{% block thread_solution %}{% if solution %}<aside class="answer">{{ solution.html }}
+<a href="{{ solution.url }}">{{ t('theme.beacon.answer.go') }}</a></aside>{% endif %}{% endblock %}
+```

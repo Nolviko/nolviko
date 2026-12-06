@@ -85,7 +85,7 @@
 {% if posts is empty %}
 <div class="panel empty"><p>{{ t('threads.show.empty') }}</p></div>
 {% else %}
-{% block post_list %}<div class="panel posts">
+{% block thread_solution %}{% endblock thread_solution %}{% block post_list %}<div class="panel posts">
 {% for post in posts %}
 {{ theme_fragment('components/post.twig', {post: post}) }}
 {% if community_extras[post.id]|default(null) %}{% include 'community/post_extras.twig' with {extra: community_extras[post.id], tools: tools|default(null), thread_id: thread_id, csrf_field: csrf_field|default(null), csrf_token: csrf_token|default(null)} only %}{% endif %}

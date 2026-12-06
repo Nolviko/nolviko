@@ -21,15 +21,17 @@ final class ThemeBlocks
         'forums/index.twig' => ['category', 'forum_row'],
         'forums/show.twig' => ['thread_row'],
         'forums/discussions.twig' => ['discussion_row'],
-        'threads/show.twig' => ['thread_header', 'post_list'],
+        'threads/show.twig' => ['thread_header', 'thread_solution', 'post_list'],
         'components/post.twig' => ['post_author', 'post_header', 'post_body', 'post_footer'],
     ];
 
     /** Blocks introduced by theme API 1.1 (the others existed in 1.0). */
     public const ADDED = ['primary_nav', 'user_menu', 'sidebar', 'category', 'forum_row', 'thread_row',
-        'discussion_row', 'thread_header', 'post_list', 'post_author', 'post_header', 'post_body', 'post_footer'];
+        'discussion_row', 'thread_header', 'post_list', 'post_author', 'post_header', 'post_body', 'post_footer',
+        // Theme API 1.2 (2026-12-07): an empty slot before the post list for the accepted answer.
+        'thread_solution'];
 
-    /** The template source without the 1.1 block tags: what it was before they were added. */
+    /** The template source without the block tags added in 1.1 and 1.2: what it was before they were added. */
     public static function strip(string $source): string
     {
         $names = implode('|', self::ADDED);
