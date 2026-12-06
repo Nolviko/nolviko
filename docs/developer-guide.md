@@ -54,3 +54,54 @@ A child theme's theme.json can inherit all default templates and assets. Add ove
   "upstream": {}
 }
 ```
+
+## Writing a theme (theme API 1.1)
+
+A theme is a folder (shipped as a ZIP) under `themes/<id>/` with `theme.json`, optional `tokens.json`, Twig overrides
+in `views/`, files in `assets/` and messages in `translations/`. Themes are trusted Twig, CSS and JavaScript; they never
+contain PHP. Lobby, the official gaming theme, is a complete example.
+
+**theme.json.** Besides `id`, `parent`, `version`, `engine` (1), `minimum_php`, `assets` (CSS and JS inlined in every
+page) and `upstream`, API 1.1 adds:
+
+- `requires`: the Nolviko versions the theme supports, as a Composer constraint (`">=1.0.0-rc.4"`). A theme that needs
+  a newer core does not build.
+- `translations`: `["en", "tr"]` when the theme ships `translations/en.json` and `translations/tr.json`.
+- `settings`: options shown under *Admin → Themes* for the published theme, at most 16:
+
+```json
+"settings": {
+  "banner": {"type": "boolean", "default": true, "label": "theme.lobby.setting.banner"},
+  "accent": {"type": "choice", "default": "red", "options": ["red", "blue"], "label": "theme.lobby.setting.accent"}
+}
+```
+
+Types are `boolean`, `choice` (each option's label is `<label>.<option>`), `short_text` (80 characters) and `color`
+(`#rrggbb`). Read a value in a template with `theme_setting('banner')`. A stored value that no longer fits (a removed
+choice) reads as the default.
+
+**Blocks.** Extend the core template and replace one block instead of copying the file:
+
+```twig
+{% extends '@core/components/post.twig' %}
+{% block post_author %}<div class="post-side">…</div>{% endblock %}
+```
+
+Stable blocks (version 1): `layouts/page.twig` head, header, primary_nav, user_menu, content, sidebar (empty by
+default), footer; `forums/index.twig` category, forum_row; `forums/show.twig` thread_row; `forums/discussions.twig`
+discussion_row; `threads/show.twig` thread_header, post_list; `components/post.twig` post_author, post_header,
+post_body, post_footer. Renaming or removing one is a breaking change of the theme API.
+
+**Files.** `assets/` may hold fonts (`.woff2`) and images (`.webp`, `.png`, `.jpg`, `.svg`), at most 512 KiB each
+(text files 256 KiB, 300 files and 8 MiB per theme). SVG must be a plain drawing: no scripts, event handlers,
+embedded documents, entities or references outside the file. In theme CSS use `url("files/hero.webp")`; in templates
+use `theme_file('hero.webp')`. Files are served from `/theme-files/<sha256>.<ext>` and cached for a year. No other
+`url()` is allowed in theme CSS.
+
+**Translations.** Keys must start with `theme.<id>.` (at most 256 per file); Turkish falls back to English. Use them
+with `t()` like core messages, with ICU parameters.
+
+**Data helpers.** Read-only, scoped to what the viewer may see, and run only when a template calls them:
+`upcoming_events(limit)` (calendar events: title, url, starts_on, ends_on, days_until; at most 5; events have dates, not
+times), `online_members(limit)` (total and members: username, url; members who hide their presence never appear;
+guests see nobody when the site hides the online list), `forum_stats()` (threads, posts, members).
