@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace Nolviko\Modules\Threads\Http;
 
+use DateTimeImmutable;
 use Nolviko\Core\Http\ErrorResponder;
 use Nolviko\Core\Http\RouteHandler;
 use Nolviko\Core\Locale\MessageTranslator;
 use Nolviko\Core\Routing\CoreRoutes;
 use Nolviko\Core\Routing\UrlGenerator;
 use Nolviko\Core\Session\CsrfTokens;
+use Nolviko\Core\View\SafeHtml;
 use Nolviko\Core\View\TemplateRenderer;
 use Nolviko\Modules\Community\Infrastructure\CommunityRead;
 use Nolviko\Modules\Community\Infrastructure\MemberStanding;
+use Nolviko\Modules\Community\Infrastructure\SolvedThreadsReader;
 use Nolviko\Modules\Forums\Domain\ForumRepository;
 use Nolviko\Modules\Forums\Domain\ForumType;
 use Nolviko\Modules\Moderation\Domain\ReportPost;
@@ -70,6 +73,7 @@ final class ThreadPageHandler implements RouteHandler
         private readonly ?ThreadViews $viewCounter = null,
         private readonly ?ThreadTaxonomy $taxonomy = null,
         private readonly ?MemberStanding $standing = null,
+        private readonly ?SolvedThreadsReader $solved = null,
     ) {
     }
 
@@ -256,8 +260,11 @@ final class ThreadPageHandler implements RouteHandler
         );
         // beta.18 roadmap 34: `?print=1` renders the same page without forms or navigation.
         $print = $request->query->get('print') === '1';
+        // Theme API 1.2: the accepted answer, for themes that show it under the question.
+        $solution = $print ? null : $this->solution($thread->id, $tools, $posts, $spoiler);
         $html = $this->views->render($print ? 'threads/print.twig' : 'threads/show.twig', $forms + [
             'tools' => $tools,
+            'solution' => $solution,
             'thread_id' => $thread->id,
             'community_url' => $this->community === null ? null
                 : $this->urls->generate(CoreRoutes::COMMUNITY, ['section' => 'thread']) . '?thread=' . $thread->id,
@@ -420,5 +427,49 @@ final class ThreadPageHandler implements RouteHandler
     private static function permanent(string $location): Response
     {
         return new Response('', Response::HTTP_MOVED_PERMANENTLY, ['Location' => $location]);
+    }
+
+    /**
+     * Theme API 1.2 (2026-12-07): the accepted answer the reader may see. Its id comes from the thread tools (already
+     * limited to question forums); only an answer on another page, or a page without tools, costs a lookup. Nothing
+     * in it depends on the reader, so render-cached guest pages stay shareable.
+     *
+     * @param array<string, mixed>|null $tools
+     * @param list<PostView> $posts
+     * @return array{id: int, author: ?string, created_at: DateTimeImmutable, html: SafeHtml, url: string,
+     *     on_page: bool}|null
+     */
+    private function solution(int $threadId, ?array $tools, array $posts, string $spoiler): ?array
+    {
+        $id = is_int($tools['solution'] ?? null) ? $tools['solution'] : null;
+
+        foreach ($posts as $view) {
+            if ($id !== null && $view->id === $id && $view->status === null) {
+                return ['id' => $id, 'author' => $view->authorName, 'created_at' => $view->createdAt,
+                    'html' => $view->html, 'url' => $view->permalink, 'on_page' => true];
+            }
+        }
+
+        if ($tools !== null && $id === null) {
+            return null;
+        }
+
+        $accepted = $this->solved?->accepted($threadId);
+        $post = $accepted === null ? null : $this->posts->find($accepted['post']);
+
+        if ($post === null || $post->threadId !== $threadId || $post->status !== PostStatus::Visible) {
+            return null;
+        }
+
+        foreach ($posts as $view) {
+            if ($view->id === $post->id) {
+                return ['id' => $post->id, 'author' => $view->authorName, 'created_at' => $view->createdAt,
+                    'html' => $view->html, 'url' => $view->permalink, 'on_page' => true];
+            }
+        }
+
+        return ['id' => $post->id, 'author' => $accepted['author'], 'created_at' => $post->createdAt,
+            'html' => $this->renderer->html($post, $spoiler),
+            'url' => $this->urls->generate(CoreRoutes::POST_SHOW, ['post' => (string) $post->id]), 'on_page' => false];
     }
 }

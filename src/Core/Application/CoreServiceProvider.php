@@ -156,6 +156,8 @@ use Nolviko\Modules\Community\Infrastructure\ImageProcessor;
 use Nolviko\Modules\Community\Infrastructure\MemberProfiles;
 use Nolviko\Modules\Community\Infrastructure\MemberStanding;
 use Nolviko\Modules\Community\Infrastructure\PrivateMedia;
+use Nolviko\Modules\Community\Infrastructure\SolvedThreads;
+use Nolviko\Modules\Community\Infrastructure\SolvedThreadsReader;
 use Nolviko\Modules\Content\Http\AttachmentsAdminHandler;
 use Nolviko\Modules\Content\Http\ContentAdminHandler;
 use Nolviko\Modules\Content\Http\SiteImageHandler;
@@ -269,6 +271,7 @@ use Nolviko\Modules\Threads\Infrastructure\DbalThreadCommandWriter;
 use Nolviko\Modules\Threads\Infrastructure\DbalThreadRepository;
 use Nolviko\Modules\Threads\Infrastructure\DbalThreadWriter;
 use Nolviko\Modules\Threads\Infrastructure\PostingLock;
+use Nolviko\Modules\Threads\Infrastructure\ThreadHighlights;
 use Nolviko\Modules\Threads\Infrastructure\ThreadTaxonomy;
 use Nolviko\Modules\Threads\Infrastructure\ThreadViews;
 use Nolviko\Modules\Users\Domain\Authenticator;
@@ -872,6 +875,12 @@ final class CoreServiceProvider implements ServiceProvider
         $services->factory(
             CalendarEvents::class,
             static fn(Connection $db): CalendarEvents => new CalendarEvents($db),
+            [Connection::class],
+        );
+        // Theme API 1.2 (2026-12-07): solved state of question threads for list rows and the thread page.
+        $services->factory(
+            SolvedThreadsReader::class,
+            static fn(Connection $db): SolvedThreadsReader => new SolvedThreads($db),
             [Connection::class],
         );
         $services->factory(
@@ -2034,6 +2043,7 @@ final class CoreServiceProvider implements ServiceProvider
                 Closure $connection,
                 ExtensionRegistry $extensions,
                 ErrorReporter $reporter,
+                SolvedThreadsReader $solved,
             ): ForumIndexHandler => new ForumIndexHandler(
                 $translator,
                 $views,
@@ -2053,6 +2063,7 @@ final class CoreServiceProvider implements ServiceProvider
                         )),
                 $extensions->homePage[1] ?? null,
                 $reporter,
+                solved: $solved,
             ),
             [
                 MessageTranslator::class,
@@ -2068,6 +2079,7 @@ final class CoreServiceProvider implements ServiceProvider
                 new Lazy(Connection::class),
                 ExtensionRegistry::class,
                 ErrorReporter::class,
+                SolvedThreadsReader::class,
             ],
         );
         $services->factory(
@@ -2081,6 +2093,7 @@ final class CoreServiceProvider implements ServiceProvider
                 ReadTracker $reads,
                 ThreadTaxonomy $taxonomy,
                 CommunityRead $community,
+                SolvedThreadsReader $solved,
             ): DiscussionFeed => new DiscussionFeed(
                 $translator,
                 $views,
@@ -2090,6 +2103,7 @@ final class CoreServiceProvider implements ServiceProvider
                 $reads,
                 taxonomy: $taxonomy,
                 community: $community,
+                solved: $solved,
             ),
             [
                 MessageTranslator::class,
@@ -2100,6 +2114,7 @@ final class CoreServiceProvider implements ServiceProvider
                 ReadTracker::class,
                 ThreadTaxonomy::class,
                 CommunityRead::class,
+                SolvedThreadsReader::class,
             ],
         );
         $services->factory(
@@ -2122,6 +2137,7 @@ final class CoreServiceProvider implements ServiceProvider
                 ThreadViews $viewCounter,
                 ThreadTaxonomy $taxonomy,
                 MemberStanding $standing,
+                SolvedThreadsReader $solved,
             ): ThreadPageHandler => new ThreadPageHandler(
                 $translator,
                 $views,
@@ -2140,6 +2156,7 @@ final class CoreServiceProvider implements ServiceProvider
                 $viewCounter,
                 taxonomy: $taxonomy,
                 standing: $standing,
+                solved: $solved,
             ),
             [
                 MessageTranslator::class,
@@ -2159,6 +2176,7 @@ final class CoreServiceProvider implements ServiceProvider
                 ThreadViews::class,
                 ThreadTaxonomy::class,
                 MemberStanding::class,
+                SolvedThreadsReader::class,
             ],
         );
         $services->factory(
@@ -2291,6 +2309,7 @@ final class CoreServiceProvider implements ServiceProvider
                 CommunityRead $community,
                 Connection $db,
                 ContentLibrary $content,
+                SolvedThreadsReader $solved,
             ): ForumThreadsHandler => new ForumThreadsHandler(
                 $translator,
                 $views,
@@ -2306,6 +2325,7 @@ final class CoreServiceProvider implements ServiceProvider
                 community: $community,
                 subscriptions: new ForumSubscriptions($db),
                 content: $content,
+                solved: $solved,
             ),
             [
                 MessageTranslator::class,
@@ -2322,6 +2342,7 @@ final class CoreServiceProvider implements ServiceProvider
                 CommunityRead::class,
                 Connection::class,
                 ContentLibrary::class,
+                SolvedThreadsReader::class,
             ],
         );
         $services->factory(
@@ -4503,7 +4524,45 @@ final class CoreServiceProvider implements ServiceProvider
                     : (new ForumTotals($connection()))->of($readable)) + ['members' => $readable === null ? 0
                     : (int) $connection()->fetchOne("SELECT COUNT(*) FROM users WHERE status = 'active'")];
             },
+            // Theme API 1.2 (2026-12-07): cross-forum lists, only in the reader's readable forums.
+            popular: static function (int $limit, bool $solved) use ($scope, $connection, $urls): array {
+                $readable = $scope();
+
+                return $readable === null ? [] : self::highlightItems(
+                    (new ThreadHighlights($connection()))->popular($readable, $limit, $solved),
+                    $urls,
+                );
+            },
+            unanswered: static function (int $limit) use ($scope, $connection, $urls): array {
+                $readable = $scope();
+
+                return $readable === null ? [] : self::highlightItems(
+                    (new ThreadHighlights($connection()))->unanswered($readable, $limit),
+                    $urls,
+                );
+            },
         );
+    }
+
+    /**
+     * Theme list items with their addresses (theme API 1.2).
+     *
+     * @param list<array{thread_id: int, title: string, slug: ?string, forum_id: int, forum_title: string,
+     *     replies: int, views: int, solved: bool, last_post_at: ?string}> $rows
+     * @return list<array<string, mixed>>
+     */
+    private static function highlightItems(array $rows, Router $urls): array
+    {
+        return array_map(static fn(array $row): array => [
+            'title' => $row['title'],
+            'url' => ThreadPageHandler::url($urls, $row['thread_id'], 1, $row['slug']),
+            'forum' => $row['forum_title'],
+            'forum_url' => $urls->generate(CoreRoutes::FORUM_SHOW, ['forum' => (string) $row['forum_id']]),
+            'replies' => $row['replies'],
+            'views' => $row['views'],
+            'solved' => $row['solved'],
+            'last_post_at' => $row['last_post_at'],
+        ], $rows);
     }
 
     /**

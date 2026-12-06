@@ -23,12 +23,15 @@ use Twig\Loader\ArrayLoader;
 final class ThemeDataExtensionTest extends TestCase
 {
     /** @var array<string, list<int>> */
-    private array $calls = ['events' => [], 'online' => [], 'stats' => []];
+    private array $calls = ['events' => [], 'online' => [], 'stats' => [], 'popular' => [], 'unanswered' => []];
 
     public function testHelperNotCalledWhenTemplateDoesNotUseIt(): void
     {
         self::assertSame('plain', $this->render('plain'));
-        self::assertSame(['events' => [], 'online' => [], 'stats' => []], $this->calls);
+        self::assertSame(
+            ['events' => [], 'online' => [], 'stats' => [], 'popular' => [], 'unanswered' => []],
+            $this->calls
+        );
     }
 
     public function testEventsOrderedClampedAndCounted(): void
@@ -81,6 +84,36 @@ final class ThemeDataExtensionTest extends TestCase
         ));
 
         self::assertSame('20+/5', $twig->render('t'));
+    }
+
+    /** Theme API 1.2: lists are fetched once per variant at the maximum size and sliced per call. */
+    public function testPopularClampsAndMemoises(): void
+    {
+        $out = $this->render('{{ popular_threads(99)|length }}/{{ popular_threads(0)|length }}/'
+            . '{{ popular_threads(2, true)|length }}/{{ popular_threads()|length }}/'
+            . '{{ unanswered_threads(3)|length }}');
+
+        self::assertSame('10/1/2/5/3', $out);
+        self::assertSame([[10, false], [10, true]], $this->calls['popular']);
+        self::assertSame([10], $this->calls['unanswered']);
+    }
+
+    public function testListItemsCarryLastActivity(): void
+    {
+        $template = '{% set t = popular_threads(1)[0] %}{{ t.title }}|{{ t.forum }}|{{ t.replies }}|{{ t.views }}|'
+            . '{{ t.solved ? "y" : "n" }}|{{ t.last_activity|date("Y-m-d") }}|'
+            . '{{ unanswered_threads(1)[0].last_activity is null ? "none" : "set" }}';
+
+        self::assertSame('Thread 1|Help|3|100|y|2026-12-05|none', $this->render($template));
+    }
+
+    public function testUnansweredEmptyWithoutScope(): void
+    {
+        $template = '{{ popular_threads()|length }}{{ unanswered_threads()|length }}';
+        $twig = new Environment(new ArrayLoader(['t' => $template]), ['strict_variables' => true]);
+        $twig->addExtension(ThemeDataExtension::empty());
+
+        self::assertSame('00', $twig->render('t'));
     }
 
     public function testStats(): void
@@ -153,6 +186,20 @@ final class ThemeDataExtensionTest extends TestCase
                 return ['threads' => 4, 'posts' => 9, 'members' => 2];
             },
             static fn(): DateTimeImmutable => new DateTimeImmutable('2026-12-06', new DateTimeZone('UTC')),
+            function (int $limit, bool $solved): array {
+                $this->calls['popular'][] = [$limit, $solved];
+
+                return array_map(static fn(int $i): array => ['title' => 'Thread ' . $i, 'url' => '/t/' . $i,
+                    'forum' => 'Help', 'forum_url' => '/f', 'replies' => 3, 'views' => 101 - $i, 'solved' => true,
+                    'last_post_at' => '2026-12-05 10:00:00.000000'], range(1, 12));
+            },
+            function (int $limit): array {
+                $this->calls['unanswered'][] = $limit;
+
+                return array_map(static fn(int $i): array => ['title' => 'Open ' . $i, 'url' => '/o/' . $i,
+                    'forum' => 'Help', 'forum_url' => '/f', 'replies' => 0, 'views' => 1, 'solved' => false,
+                    'last_post_at' => null], range(1, 4));
+            },
         ));
 
         return $twig->render('t');

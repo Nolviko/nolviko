@@ -24,6 +24,7 @@ use Nolviko\Core\Session\CsrfTokens;
 use Nolviko\Core\Settings\SiteSettings;
 use Nolviko\Core\View\TemplateRenderer;
 use Nolviko\Core\View\TwigFactory;
+use Nolviko\Modules\Community\Infrastructure\SolvedThreadsReader;
 use Nolviko\Modules\Forums\Domain\ForumType;
 use Nolviko\Modules\Forums\Http\DiscussionFeed;
 use Nolviko\Modules\Forums\Http\ForumIndexHandler;
@@ -48,6 +49,8 @@ use Nolviko\Modules\Users\Http\RequestSubject;
 use Nolviko\Modules\Users\Infrastructure\DbalUserRepository;
 use Nolviko\Tests\Performance\BenchmarkHarness;
 use Nolviko\Tests\Support\ArraySession;
+use Nolviko\Tests\Support\CapturingRenderer;
+use Nolviko\Tests\Support\FakeSolvedThreads;
 use Nolviko\Tests\Support\MemoryUsers;
 use Nolviko\Tests\Support\QueryCounter;
 use Nolviko\Tests\Support\TemporaryDirectory;
@@ -208,6 +211,67 @@ final class ForumIndexTest extends TestCase
         $this->connection->executeStatement('DELETE FROM settings');
     }
 
+    /** Theme API 1.2: forum rows carry solved counts for readable question forums, from one grouped lookup. */
+    public function testIndexRowsCarrySolvedCount(): void
+    {
+        $help = $this->forums->create(ForumType::Forum, 'Help', 'help')->id;
+        $chat = $this->forums->create(ForumType::Forum, 'Chat', 'chat')->id;
+        $secret = $this->forums->create(ForumType::Forum, 'Secret', 'secret')->id;
+        $this->rules->setGroupRule(BuiltInGroup::Guests->value, 'forum.thread.view', false, $secret);
+        $views = new CapturingRenderer();
+        $solved = new FakeSolvedThreads([], [$help => 3, $secret => 9]);
+
+        $this->handler(null, views: $views, solved: $solved)->handle(Request::create('/forums'), []);
+        $rows = [];
+
+        foreach ($views->contexts['forums/index.twig']['forums'] as $row) {
+            $rows[$row->title] = $row->solvedCount;
+        }
+
+        self::assertSame(1, $solved->calls['counts']);
+        self::assertSame(['Help' => 3, 'Chat' => null, 'Secret' => null], $rows);
+    }
+
+    public function testIndexWithoutServiceLeavesNull(): void
+    {
+        $this->forums->create(ForumType::Forum, 'Help', 'help');
+        $views = new CapturingRenderer();
+
+        $this->handler(null, views: $views)->handle(Request::create('/forums'), []);
+
+        self::assertNull($views->contexts['forums/index.twig']['forums'][0]->solvedCount);
+    }
+
+    /** Theme API 1.2: the discussions feed asks once for the page and marks question rows. */
+    public function testDiscussionRowsCarrySolved(): void
+    {
+        $connection = $this->connection;
+        $settings = new SiteSettings(
+            static fn(): Connection => $connection,
+            (new CacheFactory($this->storage->path))->namespace('settings'),
+        );
+        $settings->save(['home.layout' => 'discussions'], [], $this->alice);
+        $help = $this->forums->create(ForumType::Forum, 'Help', 'help')->id;
+        $this->thread($help, 'Question');
+        $this->thread($help, 'Talk');
+        $ids = array_map('intval', $this->connection->fetchFirstColumn(
+            'SELECT id FROM threads WHERE title = ?',
+            ['Question'],
+        ));
+        $views = new CapturingRenderer();
+        $solved = new FakeSolvedThreads([$ids[0] => true]);
+
+        $this->handler(null, views: $views, settings: $settings, solved: $solved)->handle(Request::create('/'), []);
+        $rows = [];
+
+        foreach ($views->contexts['forums/discussions.twig']['discussions'] as $row) {
+            $rows[$row->title] = [$row->question, $row->solved];
+        }
+
+        self::assertSame(1, $solved->calls['states']);
+        self::assertSame(['Talk' => [false, false], 'Question' => [true, true]], $rows);
+    }
+
     public function testSubforumsAreLinksUnderTheirForumNotRows(): void
     {
         $general = $this->forums->create(ForumType::Category, 'General', 'general')->id;
@@ -341,6 +405,7 @@ final class ForumIndexTest extends TestCase
         ?MessageTranslator $translator = null,
         ?TemplateRenderer $views = null,
         ?SiteSettings $settings = null,
+        ?SolvedThreadsReader $solved = null,
     ): ForumIndexHandler {
         $app = dirname(__DIR__, 2);
         $translator ??= TranslatorFactory::create($app . '/translations', 'en');
@@ -374,7 +439,9 @@ final class ForumIndexTest extends TestCase
                 new ErrorResponder($translator),
                 new DbalReadTracker($this->connection),
                 static fn(): DateTimeImmutable => new DateTimeImmutable('2026-11-02 08:00:00', new DateTimeZone('UTC')),
+                solved: $solved,
             ),
+            solved: $solved,
         );
     }
 

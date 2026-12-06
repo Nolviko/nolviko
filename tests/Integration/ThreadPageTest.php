@@ -24,6 +24,7 @@ use Nolviko\Core\Routing\Router;
 use Nolviko\Core\Session\CsrfTokens;
 use Nolviko\Core\View\TemplateRenderer;
 use Nolviko\Core\View\TwigFactory;
+use Nolviko\Modules\Community\Infrastructure\SolvedThreadsReader;
 use Nolviko\Modules\Editor\Domain\BbcodeRenderer;
 use Nolviko\Modules\Forums\Domain\ForumType;
 use Nolviko\Modules\Forums\Infrastructure\DbalForumRepository;
@@ -47,6 +48,8 @@ use Nolviko\Modules\Users\Http\RequestSubject;
 use Nolviko\Modules\Users\Infrastructure\DbalUserRepository;
 use Nolviko\Tests\Performance\BenchmarkHarness;
 use Nolviko\Tests\Support\ArraySession;
+use Nolviko\Tests\Support\CapturingRenderer;
+use Nolviko\Tests\Support\FakeSolvedThreads;
 use Nolviko\Tests\Support\MemoryUsers;
 use Nolviko\Tests\Support\QueryCounter;
 use Nolviko\Tests\Support\TemporaryDirectory;
@@ -136,6 +139,65 @@ final class ThreadPageTest extends TestCase
         self::assertStringContainsString($link, (string) $this->get($thread, null, $this->alice)->getContent());
         self::assertStringContainsString($link, (string) $this->get($thread, null, $this->mod)->getContent());
         self::assertStringNotContainsString($link, (string) $this->get($thread, null, null)->getContent());
+    }
+
+    /** Theme API 1.2: the accepted answer on this page comes with the page's own rendering. */
+    public function testSolutionOnThisPage(): void
+    {
+        $thread = $this->thread(3, 0, 0);
+        $answer = $this->postId($thread, 2);
+        $views = new CapturingRenderer();
+
+        $fake = new FakeSolvedThreads([], [], [$thread => ['post' => $answer, 'author' => 'alice']]);
+        $this->get($thread, null, null, views: $views, solved: $fake);
+        $context = $views->contexts['threads/show.twig'];
+
+        self::assertTrue($context['solution']['on_page']);
+        self::assertSame($answer, $context['solution']['id']);
+        self::assertSame('/posts/' . $answer, $context['solution']['url']);
+        self::assertSame($context['posts'][1]->html, $context['solution']['html']);
+    }
+
+    /** Theme API 1.2: an answer on a later page is loaded on its own, with a link that finds its page. */
+    public function testSolutionOnAnotherPageIsLoaded(): void
+    {
+        $thread = $this->thread(15, 0, 0);
+        $answer = $this->postId($thread, 13);
+        $views = new CapturingRenderer();
+
+        $fake = new FakeSolvedThreads([], [], [$thread => ['post' => $answer, 'author' => 'alice']]);
+        $this->get($thread, null, null, views: $views, solved: $fake);
+        $solution = $views->contexts['threads/show.twig']['solution'];
+
+        self::assertFalse($solution['on_page']);
+        self::assertSame('alice', $solution['author']);
+        self::assertStringContainsString('Post 13', (string) $solution['html']);
+    }
+
+    public function testNoSolutionOutsideQuestionForums(): void
+    {
+        $thread = $this->thread(2, 0, 0);
+        $views = new CapturingRenderer();
+
+        $this->get($thread, null, $this->alice, views: $views, solved: new FakeSolvedThreads());
+
+        self::assertNull($views->contexts['threads/show.twig']['solution']);
+    }
+
+    /** Guest pages are render-cached: the answer carries nothing that depends on who is reading. */
+    public function testSolutionHasNoViewerSpecificFields(): void
+    {
+        $thread = $this->thread(3, 0, 0);
+        $answer = $this->postId($thread, 2);
+        $views = new CapturingRenderer();
+
+        $this->get($thread, null, $this->alice, views: $views, solved: new FakeSolvedThreads([], [], [
+            $thread => ['post' => $answer, 'author' => 'alice']]));
+
+        self::assertSame(
+            ['id', 'author', 'created_at', 'html', 'url', 'on_page'],
+            array_keys($views->contexts['threads/show.twig']['solution']),
+        );
     }
 
     public function testSearchEnginesGetForumStructuredDataAndMetaTags(): void
@@ -439,6 +501,15 @@ final class ThreadPageTest extends TestCase
         return $thread;
     }
 
+    /** The id of the `$position`th post of a thread (1 = first). */
+    private function postId(int $thread, int $position): int
+    {
+        return (int) $this->connection->fetchOne(
+            'SELECT id FROM posts WHERE thread_id = ? ORDER BY id LIMIT 1 OFFSET ' . ($position - 1),
+            [$thread],
+        );
+    }
+
     private function bulkThread(int $posts): int
     {
         $thread = (new DbalThreadRepository($this->connection))
@@ -495,6 +566,7 @@ final class ThreadPageTest extends TestCase
         bool $trail = false,
         array $extra = [],
         string $query = '',
+        ?SolvedThreadsReader $solved = null,
     ): Response {
         $app = dirname(__DIR__, 2);
         $translator ??= TranslatorFactory::create($app . '/translations', 'en');
@@ -521,6 +593,7 @@ final class ThreadPageTest extends TestCase
             new ErrorResponder($translator),
             $perPage,
             forums: $trail ? $this->forums : null,
+            solved: $solved,
         );
         // The canonical route's parameters: the stored slug (the router would pass it from the address).
         $slug = $this->connection->fetchOne('SELECT slug FROM threads WHERE id = ?', [$thread]);

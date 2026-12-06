@@ -22,6 +22,9 @@ final class ThemeDataExtension extends AbstractExtension
 
     private const MAX_ONLINE = 20;
 
+    /** Theme API 1.2: longest `popular_threads` / `unanswered_threads` list. */
+    private const MAX_THREADS = 10;
+
     /** @var array<string, mixed> */
     private array $memo = [];
 
@@ -30,12 +33,16 @@ final class ThemeDataExtension extends AbstractExtension
      * @param Closure(int): list<array{username: string, url: string}> $online
      * @param Closure(): array{threads: int, posts: int, members: int} $stats
      * @param (Closure(): DateTimeImmutable)|null $today
+     * @param (Closure(int, bool): list<array<string, mixed>>)|null $popular Theme API 1.2: most read threads.
+     * @param (Closure(int): list<array<string, mixed>>)|null $unanswered Theme API 1.2: unanswered questions.
      */
     public function __construct(
         private readonly Closure $events,
         private readonly Closure $online,
         private readonly Closure $stats,
         private readonly ?Closure $today = null,
+        private readonly ?Closure $popular = null,
+        private readonly ?Closure $unanswered = null,
     ) {
     }
 
@@ -55,6 +62,8 @@ final class ThemeDataExtension extends AbstractExtension
             new TwigFunction('upcoming_events', $this->upcomingEvents(...)),
             new TwigFunction('online_members', $this->onlineMembers(...)),
             new TwigFunction('forum_stats', fn(): array => $this->memo['stats'] ??= ($this->stats)()),
+            new TwigFunction('popular_threads', $this->popularThreads(...)),
+            new TwigFunction('unanswered_threads', $this->unansweredThreads(...)),
         ];
     }
 
@@ -76,6 +85,35 @@ final class ThemeDataExtension extends AbstractExtension
         }
 
         return array_slice($this->memo['events'], 0, max(1, min($limit, self::MAX_EVENTS)));
+    }
+
+    /**
+     * Most read threads the reader may see; with `solved` only solved questions (theme API 1.2).
+     *
+     * @return list<array{title: string, url: string, forum: string, forum_url: ?string, replies: int, views: int,
+     *     solved: bool, last_activity: ?DateTimeImmutable}>
+     */
+    public function popularThreads(int $limit = 5, bool $solved = false): array
+    {
+        $key = 'popular.' . ($solved ? 'solved' : 'all');
+        $this->memo[$key] ??= self::threads($this->popular === null ? []
+            : ($this->popular)(self::MAX_THREADS, $solved));
+
+        return array_slice($this->memo[$key], 0, max(1, min($limit, self::MAX_THREADS)));
+    }
+
+    /**
+     * Questions without a reply, newest first (theme API 1.2).
+     *
+     * @return list<array{title: string, url: string, forum: string, forum_url: ?string, replies: int, views: int,
+     *     solved: bool, last_activity: ?DateTimeImmutable}>
+     */
+    public function unansweredThreads(int $limit = 5): array
+    {
+        $this->memo['unanswered'] ??= self::threads($this->unanswered === null ? []
+            : ($this->unanswered)(self::MAX_THREADS));
+
+        return array_slice($this->memo['unanswered'], 0, max(1, min($limit, self::MAX_THREADS)));
     }
 
     /**
@@ -108,5 +146,20 @@ final class ThemeDataExtension extends AbstractExtension
         } catch (RegistrationRejected) {
             return [];
         }
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @return list<array<string, mixed>>
+     */
+    private static function threads(array $rows): array
+    {
+        return array_map(static function (array $row): array {
+            $at = $row['last_post_at'] ?? null;
+            unset($row['last_post_at']);
+
+            return $row + ['last_activity' => is_string($at) ? new DateTimeImmutable($at, new DateTimeZone('UTC'))
+                : null];
+        }, $rows);
     }
 }

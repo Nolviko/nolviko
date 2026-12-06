@@ -14,6 +14,7 @@ use Nolviko\Core\Routing\UrlGenerator;
 use Nolviko\Core\Session\CsrfTokens;
 use Nolviko\Core\View\TemplateRenderer;
 use Nolviko\Modules\Community\Infrastructure\CommunityRead;
+use Nolviko\Modules\Community\Infrastructure\SolvedThreadsReader;
 use Nolviko\Modules\Content\Infrastructure\ContentLibrary;
 use Nolviko\Modules\Forums\Domain\ForumRepository;
 use Nolviko\Modules\Forums\Domain\ForumType;
@@ -62,6 +63,7 @@ final class ForumThreadsHandler implements RouteHandler
         private readonly ?CommunityRead $community = null,
         private readonly ?ForumSubscriptions $subscriptions = null,
         private readonly ?ContentLibrary $content = null,
+        private readonly ?SolvedThreadsReader $solved = null,
     ) {
     }
 
@@ -210,6 +212,10 @@ final class ForumThreadsHandler implements RouteHandler
         ) ?? [];
         $icons = $this->content?->threadIcons(array_map(static fn(ThreadListItem $item): int => $item->id, $items))
             ?? [];
+        // Theme API 1.2: solved state only on question forums, one lookup for the page.
+        $states = $forum->questions
+            ? $this->solved?->states(array_map(static fn(ThreadListItem $item): int => $item->id, $items)) ?? []
+            : [];
         $html = $this->views->render('forums/show.twig', [
             'trail' => $trail,
             'subforums' => $subforums,
@@ -230,6 +236,8 @@ final class ForumThreadsHandler implements RouteHandler
                         ['media' => $avatars[$item->lastPosterId ?? 0]],
                     ) : null,
                     $icons[$item->id] ?? null,
+                    $forum->questions,
+                    $states[$item->id] ?? false,
                 ),
                 $items,
             ),
@@ -262,6 +270,8 @@ final class ForumThreadsHandler implements RouteHandler
         ?array $prefix = null,
         ?string $avatar = null,
         ?array $icon = null,
+        bool $question = false,
+        bool $solved = false,
     ): ThreadRowView {
         return new ThreadRowView(
             $item->title,
@@ -287,6 +297,8 @@ final class ForumThreadsHandler implements RouteHandler
             $unread && $item->movedToThreadId === null
                 ? $this->urls->generate(CoreRoutes::THREAD_UNREAD, ['thread' => (string) $item->id]) : null,
             $icon,
+            $question && $item->movedToThreadId === null,
+            $solved,
         );
     }
 }

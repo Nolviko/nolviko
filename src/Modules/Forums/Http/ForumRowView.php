@@ -30,6 +30,8 @@ final readonly class ForumRowView implements ViewModel
         public ?string $description = null,
         public array $subforums = [],
         public bool $lastIsThreadStart = false,
+        // Theme API 1.2 (2026-12-07): solved threads of a readable question forum; null elsewhere.
+        public ?int $solvedCount = null,
     ) {
     }
 }

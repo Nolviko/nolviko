@@ -13,9 +13,11 @@ use Nolviko\Core\Routing\UrlGenerator;
 use Nolviko\Core\Session\CsrfTokens;
 use Nolviko\Core\Settings\SiteSettings;
 use Nolviko\Core\View\TemplateRenderer;
+use Nolviko\Modules\Community\Infrastructure\SolvedThreadsReader;
 use Nolviko\Modules\Forums\Domain\ForumIndex;
 use Nolviko\Modules\Forums\Domain\ForumIndexEntry;
 use Nolviko\Modules\Forums\Domain\ForumType;
+use Nolviko\Modules\Permissions\Domain\ForumScope;
 use Nolviko\Modules\Permissions\Domain\ForumVisibility;
 use Nolviko\Modules\Permissions\Domain\SubjectPermissions;
 use Nolviko\Modules\Threads\Domain\CreateThread;
@@ -47,6 +49,7 @@ final class ForumIndexHandler implements RouteHandler
         private readonly ?Closure $birthdays = null,
         private readonly ?Closure $homePage = null,
         private readonly ?ErrorReporter $reporter = null,
+        private readonly ?SolvedThreadsReader $solved = null,
     ) {
     }
 
@@ -83,7 +86,7 @@ final class ForumIndexHandler implements RouteHandler
             'title' => $this->translator->translate('forums.index.title'),
             'search_url' => $this->urls->generate(CoreRoutes::SEARCH),
             'feed_url' => $this->urls->generate(CoreRoutes::FEED_LATEST),
-            'forums' => $this->rows($entries, $subject),
+            'forums' => $this->rows($entries, $subject, $readable),
             // Member tools (beta.18, roadmap 12/17/18): "mark all forums read", drafts and followed threads.
             'csrf_field' => CsrfTokens::FIELD,
             'csrf_token' => $subject->userId !== null && $this->csrf !== null ? $this->csrf->token() : null,
@@ -140,7 +143,7 @@ final class ForumIndexHandler implements RouteHandler
      * @param list<ForumIndexEntry> $entries
      * @return list<ForumRowView>
      */
-    private function rows(array $entries, SubjectPermissions $subject): array
+    private function rows(array $entries, SubjectPermissions $subject, ForumScope $readable): array
     {
         $types = [];
         $children = [];
@@ -157,21 +160,38 @@ final class ForumIndexHandler implements RouteHandler
         }
 
         $rows = [];
+        $shown = [];
+
+        foreach ($entries as $entry) {
+            if ($entry->parentId !== null && ($types[$entry->parentId] ?? null) === ForumType::Forum) {
+                continue;
+            }
+            if ($entry->type === ForumType::Forum && $readable->contains($entry->id)) {
+                $shown[] = $entry->id;
+            }
+        }
+
+        // Theme API 1.2: solved counts of readable question forums, one grouped lookup for the page.
+        $solved = $shown === [] ? [] : $this->solved?->counts($shown) ?? [];
 
         foreach ($entries as $entry) {
             if ($entry->parentId !== null && ($types[$entry->parentId] ?? null) === ForumType::Forum) {
                 continue;
             }
 
-            $rows[] = $this->row($entry, $subject, $children[$entry->id] ?? []);
+            $rows[] = $this->row($entry, $subject, $children[$entry->id] ?? [], $solved[$entry->id] ?? null);
         }
 
         return $rows;
     }
 
     /** @param list<array{title: string, url: string}> $subforums */
-    private function row(ForumIndexEntry $entry, SubjectPermissions $subject, array $subforums = []): ForumRowView
-    {
+    private function row(
+        ForumIndexEntry $entry,
+        SubjectPermissions $subject,
+        array $subforums = [],
+        ?int $solvedCount = null,
+    ): ForumRowView {
         $forum = $entry->type === ForumType::Forum;
         $mayCreate = $forum && $subject->userId !== null && $subject->allows(CreateThread::CREATE, $entry->id);
 
@@ -200,6 +220,7 @@ final class ForumIndexHandler implements RouteHandler
             $entry->description,
             $subforums,
             $entry->lastIsThreadStart,
+            $solvedCount,
         );
     }
 

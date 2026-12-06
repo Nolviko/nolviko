@@ -13,6 +13,7 @@ use Nolviko\Core\Routing\CoreRoutes;
 use Nolviko\Core\Routing\UrlGenerator;
 use Nolviko\Core\View\TemplateRenderer;
 use Nolviko\Modules\Community\Infrastructure\CommunityRead;
+use Nolviko\Modules\Community\Infrastructure\SolvedThreadsReader;
 use Nolviko\Modules\Forums\Domain\ForumIndexEntry;
 use Nolviko\Modules\Forums\Domain\ForumType;
 use Nolviko\Modules\Permissions\Domain\ForumScope;
@@ -45,6 +46,7 @@ final readonly class DiscussionFeed
         private ?Closure $clock = null,
         private ?ThreadTaxonomy $taxonomy = null,
         private ?CommunityRead $community = null,
+        private ?SolvedThreadsReader $solved = null,
     ) {
     }
 
@@ -105,6 +107,8 @@ final readonly class DiscussionFeed
             $sidebar[] = ['title' => $entry->title, 'url' => $url, 'sub' => $entry->depth > 0 && $url !== null];
         }
 
+        // Theme API 1.2: one lookup for the page; only question-forum threads come back.
+        $states = $this->solved?->states(array_map(static fn(ThreadListItem $item): int => $item->id, $items)) ?? [];
         $html = $this->views->render('forums/discussions.twig', [
             'title' => $tag === null ? $this->translator->translate('forums.feed.title')
                 : $this->translator->translate('forums.feed.tag_title', ['tag' => $tag['name']]),
@@ -141,6 +145,8 @@ final readonly class DiscussionFeed
                         CoreRoutes::COMMUNITY_MEDIA,
                         ['media' => $avatars[$item->lastPosterId ?? 0]],
                     ) : null,
+                    isset($states[$item->id]),
+                    $states[$item->id] ?? false,
                 ),
                 $items,
             ),

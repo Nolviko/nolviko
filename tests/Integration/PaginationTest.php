@@ -19,7 +19,9 @@ use Nolviko\Core\Routing\CompiledRoutes;
 use Nolviko\Core\Routing\CoreRoutes;
 use Nolviko\Core\Routing\Router;
 use Nolviko\Core\Session\CsrfTokens;
+use Nolviko\Core\View\TemplateRenderer;
 use Nolviko\Core\View\TwigFactory;
+use Nolviko\Modules\Community\Infrastructure\SolvedThreadsReader;
 use Nolviko\Modules\Forums\Domain\ForumType;
 use Nolviko\Modules\Forums\Infrastructure\DbalForumRepository;
 use Nolviko\Modules\Forums\Infrastructure\DbalForumTree;
@@ -36,6 +38,7 @@ use Nolviko\Modules\Posts\Infrastructure\DbalPostRepository;
 use Nolviko\Modules\Threads\Domain\ThreadCursor;
 use Nolviko\Modules\Threads\Http\ForumThreadsHandler;
 use Nolviko\Modules\Threads\Http\PostPermalinkHandler;
+use Nolviko\Modules\Threads\Http\ThreadRowView;
 use Nolviko\Modules\Threads\Infrastructure\DbalThreadRepository;
 use Nolviko\Modules\Threads\Infrastructure\ThreadsTable;
 use Nolviko\Modules\Users\Domain\UserStatus;
@@ -44,6 +47,8 @@ use Nolviko\Modules\Users\Http\RequestSubject;
 use Nolviko\Modules\Users\Infrastructure\DbalUserRepository;
 use Nolviko\Tests\Performance\BenchmarkHarness;
 use Nolviko\Tests\Support\ArraySession;
+use Nolviko\Tests\Support\CapturingRenderer;
+use Nolviko\Tests\Support\FakeSolvedThreads;
 use Nolviko\Tests\Support\MemoryUsers;
 use Nolviko\Tests\Support\QueryCounter;
 use Nolviko\Tests\Support\TemporaryDirectory;
@@ -211,6 +216,38 @@ final class PaginationTest extends TestCase
         self::assertMatchesRegularExpression('~<div class="stat"><b>7</b><span>replies</span></div>~', $html);
     }
 
+    /** Theme API 1.2: rows of a question forum carry `question` and `solved` from one lookup. */
+    public function testQuestionForumRowsCarrySolved(): void
+    {
+        $this->connection->update('forums', ['is_questions' => 1], ['id' => $this->forum]);
+        $solvedThread = $this->threads->create($this->forum, $this->alice, 'Solved', 'solved', self::at(2));
+        $open = $this->threads->create($this->forum, $this->alice, 'Open', 'open', self::at(1));
+        $views = new CapturingRenderer();
+        $solved = new FakeSolvedThreads([$solvedThread => true, $open => false]);
+
+        $this->get('/forums/' . $this->forum, null, $views, $solved);
+        $rows = $views->contexts['forums/show.twig']['threads'];
+
+        self::assertSame(1, $solved->calls['states']);
+        self::assertSame([['Solved', true, true], ['Open', true, false]], array_map(
+            static fn(ThreadRowView $row): array => [$row->title, $row->question, $row->solved],
+            $rows,
+        ));
+    }
+
+    /** Theme API 1.2: an ordinary forum page never asks for solved state. */
+    public function testNoSolvedQueryForNonQuestionForum(): void
+    {
+        $this->threads->create($this->forum, $this->alice, 'Plain', 'plain', self::at(1));
+        $views = new CapturingRenderer();
+        $solved = new FakeSolvedThreads();
+
+        $this->get('/forums/' . $this->forum, null, $views, $solved);
+
+        self::assertSame(0, $solved->calls['states']);
+        self::assertFalse($views->contexts['forums/show.twig']['threads'][0]->question);
+    }
+
     /**
      * Four forums with 1,500 threads each: a deep cursor page of a forum reads the list index in order.
      */
@@ -362,8 +399,12 @@ final class PaginationTest extends TestCase
         );
     }
 
-    private function get(string $url, ?int $userId): Response
-    {
+    private function get(
+        string $url,
+        ?int $userId,
+        ?TemplateRenderer $views = null,
+        ?SolvedThreadsReader $solved = null,
+    ): Response {
         $app = dirname(__DIR__, 2);
         $translator = TranslatorFactory::create($app . '/translations', 'en');
         $session = new ArraySession();
@@ -398,13 +439,14 @@ final class PaginationTest extends TestCase
             )
             : new ForumThreadsHandler(
                 $translator,
-                TwigFactory::create($app, sys_get_temp_dir() . '/nolviko-no-storage', $translator),
+                $views ?? TwigFactory::create($app, sys_get_temp_dir() . '/nolviko-no-storage', $translator),
                 $subjects,
                 $this->forums,
                 $this->threads,
                 $this->visibility(),
                 $router,
                 new ErrorResponder($translator),
+                solved: $solved,
             );
 
         $response = $handler->handle($request, $parameters);
@@ -412,7 +454,7 @@ final class PaginationTest extends TestCase
 
         // A forum number leads to the address with the slug (ADR-043).
         return $response->getStatusCode() === Response::HTTP_MOVED_PERMANENTLY && str_starts_with($target, '/forums/')
-            ? $this->get($target, $userId) : $response;
+            ? $this->get($target, $userId, $views, $solved) : $response;
     }
 
     /**

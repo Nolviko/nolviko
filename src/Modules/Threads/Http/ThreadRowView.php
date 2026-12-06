@@ -33,6 +33,9 @@ final readonly class ThreadRowView implements ViewModel
         public ?string $unreadUrl = null,
         /** @var array{url: string, title: string, width: int, height: int}|null beta.18 roadmap 29 */
         public ?array $icon = null,
+        // Theme API 1.2 (2026-12-07): the forum is a question forum; the thread has a visible accepted answer.
+        public bool $question = false,
+        public bool $solved = false,
     ) {
     }
 }

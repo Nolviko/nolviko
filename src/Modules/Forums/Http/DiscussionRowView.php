@@ -27,6 +27,9 @@ final readonly class DiscussionRowView implements ViewModel
         public ?array $prefix = null,
         public array $tags = [],
         public ?string $lastPosterAvatar = null,
+        // Theme API 1.2 (2026-12-07): the forum is a question forum; the thread has a visible accepted answer.
+        public bool $question = false,
+        public bool $solved = false,
     ) {
     }
 }
