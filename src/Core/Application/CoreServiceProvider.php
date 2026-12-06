@@ -89,6 +89,7 @@ use Nolviko\Core\Updates\SiteAccessLock;
 use Nolviko\Core\View\TemplateRenderer;
 use Nolviko\Core\View\ThemeArchive;
 use Nolviko\Core\View\ThemeBuildStore;
+use Nolviko\Core\View\ThemeDataExtension;
 use Nolviko\Core\View\ThemeMessages;
 use Nolviko\Core\View\ThemePresentation;
 use Nolviko\Core\View\ThemeSettings;
@@ -180,6 +181,7 @@ use Nolviko\Modules\Forums\Infrastructure\DbalForumTree;
 use Nolviko\Modules\Forums\Infrastructure\ForumExtras;
 use Nolviko\Modules\Forums\Infrastructure\ForumSlugs;
 use Nolviko\Modules\Forums\Infrastructure\ForumSubscriptions;
+use Nolviko\Modules\Forums\Infrastructure\ForumTotals;
 use Nolviko\Modules\Gallery\Http\GalleryHandler;
 use Nolviko\Modules\Gallery\Infrastructure\Gallery;
 use Nolviko\Modules\Gallery\Infrastructure\GalleryImages;
@@ -217,6 +219,7 @@ use Nolviko\Modules\Moderation\Infrastructure\DbalReportWriter;
 use Nolviko\Modules\Moderation\Infrastructure\DbalUserSanctions;
 use Nolviko\Modules\Moderation\Infrastructure\ModerationActions;
 use Nolviko\Modules\Permissions\Domain\ForumLocks;
+use Nolviko\Modules\Permissions\Domain\ForumScope;
 use Nolviko\Modules\Permissions\Domain\ForumTree;
 use Nolviko\Modules\Permissions\Domain\ForumVisibility;
 use Nolviko\Modules\Permissions\Domain\PermissionCatalog;
@@ -273,6 +276,7 @@ use Nolviko\Modules\Users\Domain\LoginThrottle;
 use Nolviko\Modules\Users\Domain\NoChallenge;
 use Nolviko\Modules\Users\Domain\PasswordHasher;
 use Nolviko\Modules\Users\Domain\RegistrationChallenge;
+use Nolviko\Modules\Users\Domain\RegistrationRejected;
 use Nolviko\Modules\Users\Domain\RememberTokens;
 use Nolviko\Modules\Users\Domain\SecondFactors;
 use Nolviko\Modules\Users\Domain\UserRepository;
@@ -714,6 +718,9 @@ final class CoreServiceProvider implements ServiceProvider
                 Closure $connection,
                 ExtensionRegistry $extensions,
                 Closure $themeSettings,
+                Closure $visibility,
+                Closure $calendarEvents,
+                Closure $memberProfiles,
             ): TemplateRenderer {
                 $selection = $presentation->selection();
                 // Theme API 1.1: settings are read only for a theme that declares some; they enter the cache key.
@@ -843,6 +850,16 @@ final class CoreServiceProvider implements ServiceProvider
                         'images_per_post' => $siteSettings()->peek('posting.images_per_post')
                             ?? (string) PostingRules::DEFAULT_MAX_IMAGES,
                     ],
+                    themeData: self::themeData(
+                        $request,
+                        $subjects,
+                        $visibility,
+                        $calendarEvents,
+                        $memberProfiles,
+                        $connection,
+                        $siteSettings,
+                        $urls,
+                    ),
                 );
             },
             [CompositionRoot::ROOT, CompositionRoot::STORAGE, MessageTranslator::class, CspNonce::class,
@@ -850,7 +867,8 @@ final class CoreServiceProvider implements ServiceProvider
                 CacheFactory::class, new Lazy(RequestSubject::class), ThemeRequest::class, SeoMetadata::class,
                 new Lazy(CommunityNotifications::class), new Lazy(PrivateConversations::class),
                 new Lazy(SiteSettings::class), new Lazy(AdminNotices::class), new Lazy(Connection::class),
-                ExtensionRegistry::class, new Lazy(ThemeSettings::class)],
+                ExtensionRegistry::class, new Lazy(ThemeSettings::class), new Lazy(ForumVisibility::class),
+                new Lazy(CalendarEvents::class), new Lazy(MemberProfiles::class)],
         );
         $services->factory(
             ThemeSettings::class,
@@ -4418,6 +4436,68 @@ final class CoreServiceProvider implements ServiceProvider
                 new Lazy(CalendarHandler::class),
                 new Lazy(ThemeFileHandler::class),
             ],
+        );
+    }
+
+    /**
+     * Theme API 1.1 helpers (`upcoming_events`, `online_members`, `forum_stats`): every source is scoped to what the
+     * viewer may read, and runs only when a template calls it. Without a request (mail, tasks) they are empty.
+     */
+    private static function themeData(
+        ThemeRequest $request,
+        Closure $subjects,
+        Closure $visibility,
+        Closure $calendarEvents,
+        Closure $memberProfiles,
+        Closure $connection,
+        Closure $siteSettings,
+        Router $urls,
+    ): ThemeDataExtension {
+        $scope = static function () use ($request, $subjects, $visibility): ?ForumScope {
+            return $request->request === null ? null : $visibility()->readable($subjects()->of($request->request));
+        };
+
+        return new ThemeDataExtension(
+            static function (int $limit) use ($scope, $calendarEvents, $urls): array {
+                $readable = $scope();
+                if ($readable === null) {
+                    return [];
+                }
+                $today = new DateTimeImmutable('today', new DateTimeZone('UTC'));
+
+                return array_map(
+                    static fn(array $event): array => ['title' => $event['title'],
+                    'url' => ThreadPageHandler::url($urls, $event['thread_id'], 1, $event['slug']),
+                    'starts_on' => $event['starts_on'], 'ends_on' => $event['ends_on']],
+                    $calendarEvents()->upcoming($readable, $today, $limit)
+                );
+            },
+            static function (int $limit) use ($request, $subjects, $memberProfiles, $siteSettings, $urls): array {
+                if ($request->request === null) {
+                    return [];
+                }
+                $guests = ($siteSettings()->peek('members.guest_online')
+                    ?? SiteSettings::DEFAULTS['members.guest_online']) !== 'off';
+                try {
+                    $subject = $subjects()->of($request->request);
+                    $rows = $memberProfiles()->directory($subject, 0, true, '', '', 0, $guests);
+                } catch (RegistrationRejected) {
+                    return [];
+                }
+
+                return array_map(
+                    static fn(array $row): array => ['username' => (string) $row['username'],
+                    'url' => $urls->generate(CoreRoutes::MEMBER_LINK, ['name' => (string) $row['username']])],
+                    array_slice($rows, 0, $limit)
+                );
+            },
+            static function () use ($scope, $connection): array {
+                $readable = $scope();
+
+                return ($readable === null ? ['threads' => 0, 'posts' => 0]
+                    : (new ForumTotals($connection()))->of($readable)) + ['members' => $readable === null ? 0
+                    : (int) $connection()->fetchOne("SELECT COUNT(*) FROM users WHERE status = 'active'")];
+            },
         );
     }
 

@@ -1,0 +1,129 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Nolviko\Tests\Unit\View;
+
+use DateTimeImmutable;
+use DateTimeZone;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
+use Nolviko\Core\View\ThemeDataExtension;
+use Nolviko\Modules\Calendar\Infrastructure\CalendarEvents;
+use Nolviko\Modules\Forums\Infrastructure\ForumTotals;
+use Nolviko\Modules\Permissions\Domain\ForumScope;
+use PHPUnit\Framework\TestCase;
+use Twig\Environment;
+use Twig\Loader\ArrayLoader;
+
+/** Theme API 1.1 (2026-12-06): read-only helpers for themes, called only when a template uses them. */
+final class ThemeDataExtensionTest extends TestCase
+{
+    /** @var array<string, list<int>> */
+    private array $calls = ['events' => [], 'online' => [], 'stats' => []];
+
+    public function testHelperNotCalledWhenTemplateDoesNotUseIt(): void
+    {
+        self::assertSame('plain', $this->render('plain'));
+        self::assertSame(['events' => [], 'online' => [], 'stats' => []], $this->calls);
+    }
+
+    public function testEventsOrderedClampedAndCounted(): void
+    {
+        $out = $this->render('{% for e in upcoming_events(99) %}{{ e.title }}:{{ e.days_until }};{% endfor %}'
+            . '{{ upcoming_events(1)|length }}');
+
+        self::assertSame('Now:0;Soon:2;Later:30;1', $out);
+        self::assertSame([5], $this->calls['events']);
+    }
+
+    public function testOnlineClampedAndMemoised(): void
+    {
+        $out = $this->render('{{ online_members(0).members|length }}/{{ online_members(50).total }}'
+            . '{{ online_members().members[0].username }}');
+
+        self::assertSame('1/3Mira', $out);
+        self::assertSame([20], $this->calls['online']);
+    }
+
+    public function testStats(): void
+    {
+        $template = '{% set s = forum_stats() %}{{ s.threads }}/{{ s.posts }}/{{ s.members }}';
+
+        self::assertSame('4/9/2', $this->render($template));
+    }
+
+    public function testEventsOnlyFromVisibleForums(): void
+    {
+        $db = $this->database();
+        $rows = (new CalendarEvents($db))->upcoming(
+            new ForumScope([1]),
+            new DateTimeImmutable('2026-12-06', new DateTimeZone('UTC')),
+            5,
+        );
+
+        self::assertSame(['Final', 'Meetup'], array_column($rows, 'title'));
+        self::assertSame([], (new CalendarEvents($db))->upcoming(new ForumScope([]), new DateTimeImmutable(), 5));
+    }
+
+    public function testStatsCountOnlyVisibleForums(): void
+    {
+        $totals = new ForumTotals($this->database());
+
+        self::assertSame(['threads' => 3, 'posts' => 10], $totals->of(new ForumScope([1])));
+        self::assertSame(['threads' => 0, 'posts' => 0], $totals->of(new ForumScope([])));
+    }
+
+    private function render(string $template): string
+    {
+        $twig = new Environment(new ArrayLoader(['t' => $template]), ['strict_variables' => true]);
+        $twig->addExtension(new ThemeDataExtension(
+            function (int $limit): array {
+                $this->calls['events'][] = $limit;
+
+                return [['title' => 'Now', 'url' => '/a', 'starts_on' => '2026-12-01', 'ends_on' => '2026-12-09'],
+                    ['title' => 'Soon', 'url' => '/b', 'starts_on' => '2026-12-08', 'ends_on' => '2026-12-08'],
+                    ['title' => 'Later', 'url' => '/c', 'starts_on' => '2027-01-05', 'ends_on' => '2027-01-05']];
+            },
+            function (int $limit): array {
+                $this->calls['online'][] = $limit;
+
+                return [['username' => 'Mira', 'url' => '/m'], ['username' => 'Tomas', 'url' => '/t'],
+                    ['username' => 'Aylin', 'url' => '/y']];
+            },
+            function (): array {
+                $this->calls['stats'][] = 1;
+
+                return ['threads' => 4, 'posts' => 9, 'members' => 2];
+            },
+            static fn(): DateTimeImmutable => new DateTimeImmutable('2026-12-06', new DateTimeZone('UTC')),
+        ));
+
+        return $twig->render('t');
+    }
+
+    private function database(): Connection
+    {
+        $db = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $db->executeStatement('CREATE TABLE threads (id INT, forum_id INT, title TEXT, slug TEXT, status TEXT, '
+            . 'deleted_at TEXT)');
+        $db->executeStatement('CREATE TABLE thread_events (thread_id INT, starts_on TEXT, ends_on TEXT)');
+        $db->executeStatement('CREATE TABLE forum_statistics (forum_id INT, thread_count INT, post_count INT)');
+        $threads = [[1, 1, 'Final', 'visible', null], [2, 1, 'Meetup', 'visible', null],
+            [3, 2, 'Hidden forum', 'visible', null], [4, 1, 'Deleted', 'visible', '2026-01-01'],
+            [5, 1, 'Pending', 'pending', null], [6, 1, 'Past', 'visible', null]];
+        foreach ($threads as [$id, $forum, $title, $status, $deleted]) {
+            $db->insert('threads', ['id' => $id, 'forum_id' => $forum, 'title' => $title, 'slug' => null,
+                'status' => $status, 'deleted_at' => $deleted]);
+        }
+        $events = [[1, '2026-12-07', '2026-12-07'], [2, '2026-12-20', '2026-12-21'], [3, '2026-12-08', '2026-12-08'],
+            [4, '2026-12-09', '2026-12-09'], [5, '2026-12-09', '2026-12-09'], [6, '2026-11-01', '2026-11-02']];
+        foreach ($events as $event) {
+            $db->insert('thread_events', ['thread_id' => $event[0], 'starts_on' => $event[1], 'ends_on' => $event[2]]);
+        }
+        $db->insert('forum_statistics', ['forum_id' => 1, 'thread_count' => 3, 'post_count' => 10]);
+        $db->insert('forum_statistics', ['forum_id' => 2, 'thread_count' => 7, 'post_count' => 70]);
+
+        return $db;
+    }
+}

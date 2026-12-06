@@ -57,6 +57,7 @@ final class TwigFactory
         ?Closure $censored = null,
         ?Closure $adminNotices = null,
         ?string $homeUrl = null,
+        ?ThemeDataExtension $themeData = null,
     ): TwigRenderer {
         $releaseId = ReleaseId::fromFile($root . '/config/release.php');
         $chain = ThemeChain::resolve($themesDirectory ?? $root . '/themes', $activeTheme);
@@ -68,6 +69,9 @@ final class TwigFactory
                 : ($releaseId ?? self::DEVELOPMENT_CACHE) . '-' . hash('sha256', $cacheIdentity)),
         ]);
         $twig->addExtension(new TwigTranslationExtension($translator));
+        if ($themeData !== null) {
+            $twig->addExtension($themeData);
+        }
         $twig->addExtension(new ViewExtension(
             $nonce,
             $translator,

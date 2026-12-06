@@ -104,6 +104,33 @@ final class CalendarEvents
         );
     }
 
+    /**
+     * The next events not yet over (ending on or after $from), soonest first, from forums in $scope (theme API 1.1
+     * `upcoming_events()`); at most 5.
+     *
+     * @return list<array{thread_id: int, title: string, slug: ?string, starts_on: string, ends_on: string}>
+     */
+    public function upcoming(ForumScope $scope, DateTimeImmutable $from, int $limit): array
+    {
+        if ($scope->forumIds === []) {
+            return [];
+        }
+
+        return array_map(
+            static fn(array $row): array => ['thread_id' => (int) $row['thread_id'],
+            'title' => (string) $row['title'], 'slug' => $row['slug'] === null ? null : (string) $row['slug'],
+            'starts_on' => (string) $row['starts_on'], 'ends_on' => (string) $row['ends_on']],
+            $this->db->fetchAllAssociative(
+                'SELECT e.thread_id, t.title, t.slug, e.starts_on, e.ends_on FROM thread_events e '
+                    . "INNER JOIN threads t ON t.id = e.thread_id WHERE t.status = 'visible' AND t.deleted_at IS NULL "
+                    . 'AND t.forum_id IN (?) AND e.ends_on >= ? '
+                    . 'ORDER BY e.starts_on, e.thread_id LIMIT ' . max(1, min($limit, 5)),
+                [$scope->forumIds, $from->format('Y-m-d')],
+                [ArrayParameterType::INTEGER],
+            )
+        );
+    }
+
     private static function date(string $value): ?DateTimeImmutable
     {
         $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value, new DateTimeZone('UTC'));
