@@ -34,6 +34,7 @@ final readonly class CommunityRequestsAdminHandler implements RouteHandler
     private const MESSAGES = [
         'request_not_pending' => 'admin.requests.error.not_pending',
         'request_category_missing' => 'admin.requests.error.category',
+        'request_name_taken' => 'forums.request.error.request_name_taken',
         'request_title_invalid' => 'forums.request.error.request_title_invalid',
         'request_too_long' => 'forums.request.error.request_too_long',
     ];

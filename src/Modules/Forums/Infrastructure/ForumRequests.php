@@ -11,6 +11,7 @@ use Nolviko\Core\Events\Outbox;
 use Nolviko\Core\Settings\SiteSettings;
 use Nolviko\Modules\Admin\Infrastructure\ForumAdmin;
 use Nolviko\Modules\Forums\Domain\ForumRequestRejected;
+use Nolviko\Modules\Forums\Domain\ForumRuleViolation;
 use Nolviko\Modules\Forums\Domain\ForumType;
 use Nolviko\Modules\Permissions\Domain\SubjectPermissions;
 use Nolviko\Modules\Threads\Domain\CreateThread;
@@ -162,13 +163,20 @@ final class ForumRequests
             if ($category < 1 || $db->fetchOne("SELECT type FROM forums WHERE id = ?", [$category]) !== 'category') {
                 throw new ForumRequestRejected('request_category_missing');
             }
-            $forum = $this->forums->create(
-                $adminId,
-                ForumType::Forum,
-                $title,
-                CreateThread::slug($title) ?: 'community',
-                $category
-            );
+            // Review fix: a forum may have taken the name since the request was sent; an address already in use
+            // gets the request id appended, so the administrator never meets an error page.
+            if ($this->forumNamed(self::key($title))) {
+                throw new ForumRequestRejected('request_name_taken');
+            }
+            $slug = CreateThread::slug($title) ?: 'community';
+            if ($db->fetchOne('SELECT 1 FROM forums WHERE slug = ?', [$slug])) {
+                $slug .= '-' . $request['id'];
+            }
+            try {
+                $forum = $this->forums->create($adminId, ForumType::Forum, $title, $slug, $category);
+            } catch (ForumRuleViolation) {
+                throw new ForumRequestRejected('request_name_taken');
+            }
             if ($description !== '') {
                 $this->forums->update($adminId, $forum->id, $forum->title, $forum->slug, $description);
             }
@@ -215,9 +223,18 @@ final class ForumRequests
         $db->update('forum_requests', ['status' => $status, 'forum_id' => $forum, 'decided_by' => $adminId,
             'decided_at' => $at, 'note' => $note], ['id' => $request['id']]);
         $action = $status === 'approved' ? 'approve' : 'reject';
-        (new AuditTrail($db, new Outbox($db)))->record('forum_request.' . $action, 'forum_request.' . $status
-            . 'd', 'forum_request', $request['id'], $adminId, $note === '' ? null : $note, $at, [
-                'title' => $request['title'], 'forum_id' => $forum]);
+        (new AuditTrail($db, new Outbox($db)))->record(
+            'forum_request.' . $action,
+            'forum_request.' . $status,
+            'forum_request',
+            $request['id'],
+            $adminId,
+            $note === '' ? null : $note,
+            $at,
+            [
+            'title' => $request['title'],
+            'forum_id' => $forum]
+        );
         $db->insert('member_notifications', ['user_id' => $request['user_id'], 'actor_id' => $adminId,
             'kind' => $status === 'approved' ? 'community_ok' : 'community_no',
             'dedupe_key' => 'community_request:' . $request['id'], 'created_at' => $at]);
@@ -263,6 +280,13 @@ final class ForumRequests
         if ($this->db->fetchOne("SELECT 1 FROM forum_requests WHERE title_key = ? AND status = 'pending'", [$key])) {
             return true;
         }
+
+        return $this->forumNamed($key);
+    }
+
+    /** Whether an existing forum has this name (case and spacing ignored). */
+    private function forumNamed(string $key): bool
+    {
         foreach ($this->db->fetchFirstColumn('SELECT title FROM forums') as $existing) {
             if (self::key(trim((string) preg_replace('/\s+/u', ' ', (string) $existing))) === $key) {
                 return true;

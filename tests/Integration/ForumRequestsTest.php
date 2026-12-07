@@ -232,6 +232,44 @@ final class ForumRequestsTest extends TestCase
         );
     }
 
+    /** Review fix: a name whose address is already used gets a free address instead of an error page. */
+    public function testApproveWithSlugCollisionUsesFreeAddress(): void
+    {
+        $this->db->insert('forums', ['id' => 12, 'type' => 'forum', 'title' => 'C', 'slug' => 'c',
+            'parent_id' => 10, 'created_at' => gmdate('Y-m-d H:i:s'), 'updated_at' => gmdate('Y-m-d H:i:s')]);
+        $id = $this->requests->submit($this->member(2), 'C#', '', '');
+
+        $forum = $this->requests->approve(1, $id, 'C#', '');
+
+        self::assertSame('c-' . $id, $this->db->fetchOne('SELECT slug FROM forums WHERE id = ?', [$forum]));
+    }
+
+    /** Review fix: a forum with the same name created after the request was sent blocks the approval cleanly. */
+    public function testApproveRefusesNameTakenSinceRequest(): void
+    {
+        $id = $this->requests->submit($this->member(2), 'Bikes', '', '');
+        $this->db->insert('forums', ['id' => 12, 'type' => 'forum', 'title' => 'bikes', 'slug' => 'bikes-old',
+            'parent_id' => 10, 'created_at' => gmdate('Y-m-d H:i:s'), 'updated_at' => gmdate('Y-m-d H:i:s')]);
+
+        $this->assertRefused('request_name_taken', fn() => $this->requests->approve(1, $id, 'Bikes', ''));
+        self::assertSame(1, $this->requests->pendingCount());
+    }
+
+    /** Review fix: subscribers see forum_request.approved and forum_request.rejected. */
+    public function testDecisionEventNames(): void
+    {
+        $approved = $this->requests->submit($this->member(2), 'Home Cooking', '', '');
+        $this->requests->approve(1, $approved, 'Home Cooking', '');
+        $rejected = $this->requests->submit($this->member(3), 'Bikes', '', '');
+        $this->requests->reject(1, $rejected, 'No');
+
+        self::assertSame(['forum_request.approved', 'forum_request.rejected'], array_values(array_map(
+            'strval',
+            $this->db->fetchFirstColumn("SELECT event_type FROM outbox_events WHERE event_type LIKE 'forum_request.%' "
+                . 'ORDER BY id'),
+        )));
+    }
+
     public function testQueueShowsSimilarForum(): void
     {
         $this->requests->submit($this->member(2), 'General chat', 'Talk', 'Because');
