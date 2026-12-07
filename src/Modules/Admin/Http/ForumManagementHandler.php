@@ -73,6 +73,7 @@ final class ForumManagementHandler implements RouteHandler
         private readonly ?PermissionResolver $resolver = null,
         private readonly ?ForumExtras $extras = null,
         private readonly ?ModerationActions $modActions = null,
+        private readonly ?Closure $communityRequests = null,
     ) {
     }
 
@@ -232,6 +233,8 @@ final class ForumManagementHandler implements RouteHandler
         $html = $this->views->render('admin/forums.twig', [
             'title' => $this->translator->translate('admin.forums.title'),
             'nav' => AdminNavigation::items($this->urls, $this->translator, CoreRoutes::ADMIN_FORUMS),
+            // 2026-12-07 (ADR-047): null unless the queue is in use: the theme feature is on, or some wait.
+            'community_requests' => $this->communityRequests === null ? null : ($this->communityRequests)(),
             'action' => $this->urls->generate(CoreRoutes::ADMIN_FORUMS_ACTION),
             'csrf_field' => CsrfTokens::FIELD,
             'csrf_token' => $this->csrf->token(),

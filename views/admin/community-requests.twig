@@ -1,0 +1,47 @@
+{# Community requests (2026-12-07, ADR-047). Context: title, nav, action, csrf_field, csrf_token, queue (id, username,
+   title, description, reason, similar, created_at), dormant (the published theme no longer offers the feature),
+   categories (id, title), category, monthly_limit, error (translated or null), actions (button values). #}
+{% extends 'admin/layout.twig' %}
+
+{% block admin %}
+<p>{{ t('admin.requests.intro') }}</p>
+{% if dormant %}<p role="status" class="panel panel-pad">{{ t('admin.requests.dormant') }}</p>{% endif %}
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if queue is empty %}
+<p class="meta">{{ t('admin.requests.empty') }}</p>
+{% else %}
+{% for item in queue %}
+<section class="panel panel-pad community-request-item" aria-labelledby="request-{{ item.id }}">
+<h2 id="request-{{ item.id }}" dir="auto">{{ item.title }}</h2>
+<p class="meta">{{ t('admin.requests.by', {member: item.username, date: item.created_at}) }}</p>
+{% if item.similar %}<p role="note">{{ t('admin.requests.similar', {forum: item.similar}) }}</p>{% endif %}
+{% if item.reason %}<p dir="auto"><strong>{{ t('admin.requests.reason') }}</strong> {{ item.reason }}</p>{% endif %}
+<form method="post" action="{{ action|safe_url }}">
+<input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}"><input type="hidden" name="id" value="{{ item.id }}">
+<p><label for="request-title-{{ item.id }}">{{ t('admin.requests.name') }}</label>
+<input id="request-title-{{ item.id }}" name="title" maxlength="100" dir="auto" value="{{ item.title }}"></p>
+<p><label for="request-description-{{ item.id }}">{{ t('admin.requests.description') }}</label>
+<textarea id="request-description-{{ item.id }}" name="description" rows="2" maxlength="500" dir="auto">{{ item.description }}</textarea></p>
+<p><button type="submit" name="action" value="{{ actions.approve }}">{{ t('admin.requests.approve') }}</button></p>
+</form>
+<form method="post" action="{{ action|safe_url }}">
+<input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}"><input type="hidden" name="id" value="{{ item.id }}">
+<p><label for="request-note-{{ item.id }}">{{ t('admin.requests.note') }}</label>
+<input id="request-note-{{ item.id }}" name="note" maxlength="500" dir="auto"></p>
+<p><button type="submit" name="action" value="{{ actions.reject }}">{{ t('admin.requests.reject') }}</button></p>
+</form>
+</section>
+{% endfor %}
+{% endif %}
+<h2>{{ t('admin.requests.settings') }}</h2>
+<form method="post" action="{{ action|safe_url }}">
+<input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+<p><label for="requests-category">{{ t('admin.requests.category') }}</label>
+<select id="requests-category" name="category"><option value="">{{ t('admin.requests.category_none') }}</option>
+{% for item in categories %}<option value="{{ item.id }}"{% if item.id == category %} selected{% endif %}>{{ item.title }}</option>{% endfor %}
+</select></p>
+<p><label for="requests-limit">{{ t('admin.requests.limit') }}</label>
+<input id="requests-limit" name="monthly_limit" type="number" min="1" max="20" value="{{ monthly_limit }}"></p>
+<p><button type="submit" name="action" value="{{ actions.settings }}">{{ t('admin.requests.save') }}</button></p>
+</form>
+{% endblock %}

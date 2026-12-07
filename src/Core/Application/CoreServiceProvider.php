@@ -103,6 +103,7 @@ use Nolviko\Modules\Admin\Http\AdminGuard;
 use Nolviko\Modules\Admin\Http\AdminSession;
 use Nolviko\Modules\Admin\Http\AuditLogHandler;
 use Nolviko\Modules\Admin\Http\BanListHandler;
+use Nolviko\Modules\Admin\Http\CommunityRequestsAdminHandler;
 use Nolviko\Modules\Admin\Http\DashboardHandler;
 use Nolviko\Modules\Admin\Http\DiagnosticsHandler;
 use Nolviko\Modules\Admin\Http\ExtensionsHandler;
@@ -2868,6 +2869,8 @@ final class CoreServiceProvider implements ServiceProvider
                     Router $router,
                     PermissionCatalog $catalog,
                     PermissionResolver $resolver,
+                    Closure $themeFeatures,
+                    Closure $forumRequests,
                 ): ForumManagementHandler => new ForumManagementHandler(
                     $translator,
                     $views,
@@ -2882,6 +2885,14 @@ final class CoreServiceProvider implements ServiceProvider
                     $resolver,
                     new ForumExtras($connection),
                     new ModerationActions($connection),
+                    // 2026-12-07 (ADR-047): link to the community requests queue while it is in use.
+                    static function () use ($themeFeatures, $forumRequests, $router): ?array {
+                        $pending = $forumRequests()->pendingCount();
+
+                        return $themeFeatures()->has(CommunityRequestHandler::FEATURE) || $pending > 0
+                            ? ['url' => $router->generate(CoreRoutes::ADMIN_COMMUNITY_REQUESTS), 'pending' => $pending]
+                            : null;
+                    },
                 ),
                 [
                     MessageTranslator::class,
@@ -2894,9 +2905,42 @@ final class CoreServiceProvider implements ServiceProvider
                     Router::class,
                     PermissionCatalog::class,
                     PermissionResolver::class,
+                    new Lazy(ThemeFeatures::class),
+                    new Lazy(ForumRequests::class),
                 ],
             );
         }
+        $services->factory(
+            CommunityRequestsAdminHandler::class,
+            static fn(
+                ForumRequests $requests,
+                ThemeFeatures $features,
+                ForumRepository $forums,
+                SiteSettings $settings,
+                RequestSubject $subjects,
+                AdminSession $admin,
+                CsrfTokens $csrf,
+                MessageTranslator $translator,
+                TemplateRenderer $views,
+                Router $router,
+                ErrorResponder $errors,
+            ): CommunityRequestsAdminHandler => new CommunityRequestsAdminHandler(
+                $requests,
+                $features,
+                $forums,
+                $settings,
+                $subjects,
+                $admin,
+                $csrf,
+                $translator,
+                $views,
+                $router,
+                $errors
+            ),
+            [ForumRequests::class, ThemeFeatures::class, ForumRepository::class, SiteSettings::class,
+                RequestSubject::class, AdminSession::class, CsrfTokens::class, MessageTranslator::class,
+                TemplateRenderer::class, Router::class, ErrorResponder::class],
+        );
 
         $services->factory(
             PermissionSimulatorHandler::class,
@@ -4250,6 +4294,7 @@ final class CoreServiceProvider implements ServiceProvider
                 Closure $themeFiles,
                 Closure $communityRequest,
                 Closure $communityRequests,
+                Closure $communityAdmin,
             ): Kernel => new Kernel(
                 $router,
                 [
@@ -4319,6 +4364,7 @@ final class CoreServiceProvider implements ServiceProvider
                     CoreRoutes::CALENDAR => $calendar,
                     CoreRoutes::COMMUNITY_REQUEST => $communityRequest,
                     CoreRoutes::COMMUNITY_REQUESTS => $communityRequests,
+                    CoreRoutes::ADMIN_COMMUNITY_REQUESTS => $communityAdmin,
                     CoreRoutes::ADMIN_DASHBOARD => $adminDashboard,
                     CoreRoutes::ADMIN_UPDATES => $adminUpdates,
                     CoreRoutes::ADMIN_IMPORTS => $imports,
@@ -4532,6 +4578,7 @@ final class CoreServiceProvider implements ServiceProvider
                 new Lazy(ThemeFileHandler::class),
                 new Lazy(CommunityRequestHandler::class),
                 new Lazy(CommunityRequestsHandler::class),
+                new Lazy(CommunityRequestsAdminHandler::class),
             ],
         );
     }

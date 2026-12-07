@@ -297,6 +297,8 @@ final class CoreRoutes
 
     public const COMMUNITY_REQUESTS = 'communities.requests';
 
+    public const ADMIN_COMMUNITY_REQUESTS = 'admin.community_requests';
+
     public const ADMIN_WEBHOOKS = 'admin.webhooks';
 
     public const API_FORUMS = 'api.forums';
@@ -726,6 +728,12 @@ final class CoreRoutes
             new RouteDefinition(self::CALENDAR, '/calendar', ['GET', 'POST']),
             new RouteDefinition(self::COMMUNITY_REQUEST, '/communities/new', ['GET', 'POST']),
             new RouteDefinition(self::COMMUNITY_REQUESTS, '/communities/requests', ['GET']),
+            new RouteDefinition(
+                self::ADMIN_COMMUNITY_REQUESTS,
+                '/admin/forums/requests',
+                ['GET', 'POST'],
+                requiresHttps: true,
+            ),
             new RouteDefinition(
                 self::SITE_IMAGE,
                 '/site-images/{key}.{ext}',

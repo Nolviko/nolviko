@@ -5,6 +5,7 @@
 {% extends 'admin/layout.twig' %}
 
 {% block admin %}
+{% if community_requests|default(null) %}<p class="panel panel-pad"><a href="{{ community_requests.url|safe_url }}">{{ t('admin.requests.link', {count: community_requests.pending}) }}</a></p>{% endif %}
 {% if error %}
 <p role="alert">{{ error }}</p>
 {% endif %}

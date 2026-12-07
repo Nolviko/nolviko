@@ -968,4 +968,30 @@ return [
     'admin.extras.options' => 'Choices (one per line, for a choice field)',
     'admin.extras.options_hint' => 'Members pick one of these. Each choice keeps its number when renamed.',
     'admin.extras.required_hint' => 'Required: asked at registration and on the member’s next profile edit',
+    'admin.requests.title' => 'Community requests',
+    'admin.requests.intro' => 'Members suggest communities here. Approving one opens an ordinary '
+        . 'forum in the chosen category; the member does not become its '
+        . 'moderator.',
+    'admin.requests.dormant' => 'The published theme no longer offers community requests. Decide the '
+        . 'ones still waiting; members cannot send new ones.',
+    'admin.requests.empty' => 'No suggestions are waiting.',
+    'admin.requests.by' => 'Suggested by {member} on {date}',
+    'admin.requests.similar' => 'This looks like the existing forum "{forum}".',
+    'admin.requests.reason' => 'Why:',
+    'admin.requests.name' => 'Name',
+    'admin.requests.description' => 'Description',
+    'admin.requests.approve' => 'Approve and open',
+    'admin.requests.note' => 'Note to the member (optional)',
+    'admin.requests.reject' => 'Reject',
+    'admin.requests.settings' => 'Settings',
+    'admin.requests.category' => 'Category for new communities',
+    'admin.requests.category_none' => 'Not chosen',
+    'admin.requests.limit' => 'Suggestions per member in 30 days',
+    'admin.requests.save' => 'Save',
+    'admin.requests.link'
+        => '{count, plural, one {Community requests: # waiting} other {Community requests: # waiting}}',
+    'admin.requests.error.denied' => 'This action needs a valid form. Reload the page and try again.',
+    'admin.requests.error.not_pending' => 'This suggestion was already decided.',
+    'admin.requests.error.category' => 'Choose the category for new communities under Settings first.',
+    'admin.requests.error.settings' => 'Choose a category and a number from 1 to 20.',
 ];
