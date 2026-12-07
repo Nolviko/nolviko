@@ -163,4 +163,6 @@ return [
     'community.field_none' => 'Choose…',
     'community.field_required' => '(required)',
     'community.fields_missing' => 'Please fill in: {fields}.',
+    'community.notice_community_ok' => 'Your community suggestion was approved',
+    'community.notice_community_no' => 'Your community suggestion was not approved',
 ];

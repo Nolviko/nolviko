@@ -1,0 +1,20 @@
+{# The member's own community requests (2026-12-07, ADR-047). Context: title, requests (id, title, status, forum_url,
+   note, created_at), new_url (null when the member cannot suggest one now). #}
+{% extends 'layouts/page.twig' %}
+{% set status_labels = {pending: t('forums.request.status.pending'), approved: t('forums.request.status.approved'), rejected: t('forums.request.status.rejected')} %}
+
+{% block main_class %}{{ 'main-medium' }}{% endblock %}
+{% block content %}
+<div class="head-row"><h1>{{ title }}</h1>{% if new_url %}<a class="btn btn-sm row-end" href="{{ new_url|safe_url }}">{{ t('forums.request.new') }}</a>{% endif %}</div>
+{% if requests is empty %}
+<div class="panel empty"><p>{{ t('forums.request.mine_empty') }}</p></div>
+{% else %}
+<ul class="panel list community-requests">
+{% for item in requests %}<li class="panel-pad">
+<p><strong dir="auto">{{ item.title }}</strong> <span class="chip{{ item.status == 'approved' ? ' chip-new' : (item.status == 'pending' ? ' chip-amber' : '') }}">{{ status_labels[item.status] }}</span></p>
+{% if item.forum_url %}<p><a href="{{ item.forum_url|safe_url }}">{{ t('forums.request.open') }}</a></p>{% endif %}
+{% if item.note %}<p class="meta" dir="auto">{{ t('forums.request.note', {note: item.note}) }}</p>{% endif %}
+</li>{% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

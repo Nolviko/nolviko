@@ -4,7 +4,7 @@
 {% extends 'layouts/page.twig' %}
 {% block content %}
 {% set undo_labels = {follow: t('community.undo_follow'), block: t('community.undo_block'), bookmark: t('community.undo_bookmark'), subscribe: t('community.undo_subscribe')} %}
-{% set notice_labels = {reply: t('community.notice_reply'), reaction: t('community.notice_reaction'), follow: t('community.notice_follow'), mention: t('community.notice_mention'), forum_thread: t('community.notice_forum_thread')} %}
+{% set notice_labels = {reply: t('community.notice_reply'), reaction: t('community.notice_reaction'), follow: t('community.notice_follow'), mention: t('community.notice_mention'), forum_thread: t('community.notice_forum_thread'), community_ok: t('community.notice_community_ok'), community_no: t('community.notice_community_no')} %}
 <h1>{{ title }}</h1>
 <nav class="tabs" aria-label="{{ t('community.navigation') }}">
 {% for name in actor ? ['members', 'online', 'settings', 'notifications', 'bookmarks'] : (site.members|default('on') != 'off' ? ['members'] : [])|merge(site.online|default('on') != 'off' ? ['online'] : []) %}
@@ -104,6 +104,7 @@
 {% if item.read_at is null %}<span class="dot" aria-hidden="true"></span>{% endif %}
 {% if item.post_id %}<a href="{{ path('posts.show', {post: item.post_id})|safe_url }}">{{ notice_labels[item.kind] }}</a>
 {% elseif item.thread_id %}<a href="{{ path('threads.id', {thread: item.thread_id})|safe_url }}">{{ notice_labels[item.kind] }}</a>
+{% elseif item.kind in ['community_ok', 'community_no'] %}<a href="{{ path('communities.requests')|safe_url }}">{{ notice_labels[item.kind] }}</a>
 {% elseif item.actor_id %}<a href="{{ path('community.member_id', {user: item.actor_id})|safe_url }}">{{ notice_labels[item.kind] }}</a>
 {% endif %}
 {% if item.read_at is null %}<form method="post" class="inline-form row-end"><input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">

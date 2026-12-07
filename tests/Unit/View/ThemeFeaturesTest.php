@@ -99,4 +99,21 @@ final class ThemeFeaturesTest extends TestCase
         $empty->addExtension(ThemeDataExtension::empty());
         self::assertSame('off', $empty->render('t'));
     }
+
+    public function testRequestUrlNullWhenDormant(): void
+    {
+        $template = '{{ community_request_url() ?? "none" }}';
+        $on = new Environment(new ArrayLoader(['t' => $template]));
+        $on->addExtension(new ThemeDataExtension(
+            static fn(int $limit): array => [],
+            static fn(int $limit): array => [],
+            static fn(): array => [],
+            requestUrl: static fn(): ?string => '/communities/new',
+        ));
+        $off = new Environment(new ArrayLoader(['t' => $template]));
+        $off->addExtension(ThemeDataExtension::empty());
+
+        self::assertSame('/communities/new', $on->render('t'));
+        self::assertSame('none', $off->render('t'));
+    }
 }

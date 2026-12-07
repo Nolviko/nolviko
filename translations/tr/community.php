@@ -163,4 +163,6 @@ return [
     'community.field_none' => 'Seçin…',
     'community.field_required' => '(zorunlu)',
     'community.fields_missing' => 'Lütfen doldurun: {fields}.',
+    'community.notice_community_ok' => 'Topluluk öneriniz onaylandı',
+    'community.notice_community_no' => 'Topluluk öneriniz onaylanmadı',
 ];

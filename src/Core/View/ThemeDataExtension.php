@@ -36,6 +36,7 @@ final class ThemeDataExtension extends AbstractExtension
      * @param (Closure(int, bool): list<array<string, mixed>>)|null $popular Theme API 1.2: most read threads.
      * @param (Closure(int): list<array<string, mixed>>)|null $unanswered Theme API 1.2: unanswered questions.
      * @param (Closure(string): bool)|null $features Theme API 1.3: whether the published theme switched a feature on.
+     * @param (Closure(): ?string)|null $requestUrl Theme API 1.3: "Suggest a community" for this viewer, or null.
      */
     public function __construct(
         private readonly Closure $events,
@@ -45,6 +46,7 @@ final class ThemeDataExtension extends AbstractExtension
         private readonly ?Closure $popular = null,
         private readonly ?Closure $unanswered = null,
         private readonly ?Closure $features = null,
+        private readonly ?Closure $requestUrl = null,
     ) {
     }
 
@@ -68,6 +70,8 @@ final class ThemeDataExtension extends AbstractExtension
             new TwigFunction('unanswered_threads', $this->unansweredThreads(...)),
             new TwigFunction('theme_feature', fn(string $name): bool => $this->features !== null
                 && ($this->memo['feature.' . $name] ??= ($this->features)($name))),
+            new TwigFunction('community_request_url', fn(): ?string => $this->requestUrl === null ? null
+                : ($this->memo['request_url'] ??= [($this->requestUrl)()])[0]),
         ];
     }
 

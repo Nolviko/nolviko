@@ -175,6 +175,8 @@ use Nolviko\Modules\Editor\Domain\BbcodeRenderer;
 use Nolviko\Modules\Editor\Domain\RenderAddons;
 use Nolviko\Modules\Forums\Domain\ForumIndex;
 use Nolviko\Modules\Forums\Domain\ForumRepository;
+use Nolviko\Modules\Forums\Http\CommunityRequestHandler;
+use Nolviko\Modules\Forums\Http\CommunityRequestsHandler;
 use Nolviko\Modules\Forums\Http\DiscussionFeed;
 use Nolviko\Modules\Forums\Http\ForumGateHandler;
 use Nolviko\Modules\Forums\Http\ForumIndexHandler;
@@ -183,6 +185,7 @@ use Nolviko\Modules\Forums\Infrastructure\DbalForumIndex;
 use Nolviko\Modules\Forums\Infrastructure\DbalForumRepository;
 use Nolviko\Modules\Forums\Infrastructure\DbalForumTree;
 use Nolviko\Modules\Forums\Infrastructure\ForumExtras;
+use Nolviko\Modules\Forums\Infrastructure\ForumRequests;
 use Nolviko\Modules\Forums\Infrastructure\ForumSlugs;
 use Nolviko\Modules\Forums\Infrastructure\ForumSubscriptions;
 use Nolviko\Modules\Forums\Infrastructure\ForumTotals;
@@ -876,6 +879,59 @@ final class CoreServiceProvider implements ServiceProvider
                 new Lazy(SiteSettings::class), new Lazy(AdminNotices::class), new Lazy(Connection::class),
                 ExtensionRegistry::class, new Lazy(ThemeSettings::class), new Lazy(ForumVisibility::class),
                 new Lazy(CalendarEvents::class), new Lazy(MemberProfiles::class), new Lazy(ThemeFeatures::class)],
+        );
+        // Community requests (2026-12-07, ADR-047).
+        $services->factory(
+            ForumRequests::class,
+            static fn(Connection $db, ForumRepository $forums, SiteSettings $settings): ForumRequests
+                => new ForumRequests($db, new ForumAdmin($forums, $db), $settings),
+            [Connection::class, ForumRepository::class, SiteSettings::class],
+        );
+        $services->factory(
+            CommunityRequestHandler::class,
+            static fn(
+                MessageTranslator $translator,
+                TemplateRenderer $views,
+                RequestSubject $subjects,
+                ForumRequests $requests,
+                ThemeFeatures $features,
+                Router $router,
+                ErrorResponder $errors,
+                CsrfTokens $csrf,
+            ): CommunityRequestHandler => new CommunityRequestHandler(
+                $translator,
+                $views,
+                $subjects,
+                $requests,
+                $features,
+                $router,
+                $errors,
+                $csrf
+            ),
+            [MessageTranslator::class, TemplateRenderer::class, RequestSubject::class, ForumRequests::class,
+                ThemeFeatures::class, Router::class, ErrorResponder::class, CsrfTokens::class],
+        );
+        $services->factory(
+            CommunityRequestsHandler::class,
+            static fn(
+                MessageTranslator $translator,
+                TemplateRenderer $views,
+                RequestSubject $subjects,
+                ForumRequests $requests,
+                ThemeFeatures $features,
+                Router $router,
+                ErrorResponder $errors,
+            ): CommunityRequestsHandler => new CommunityRequestsHandler(
+                $translator,
+                $views,
+                $subjects,
+                $requests,
+                $features,
+                $router,
+                $errors
+            ),
+            [MessageTranslator::class, TemplateRenderer::class, RequestSubject::class, ForumRequests::class,
+                ThemeFeatures::class, Router::class, ErrorResponder::class],
         );
         $services->factory(
             ThemeFeatures::class,
@@ -4192,6 +4248,8 @@ final class CoreServiceProvider implements ServiceProvider
                 Closure $attachmentsAdmin,
                 Closure $calendar,
                 Closure $themeFiles,
+                Closure $communityRequest,
+                Closure $communityRequests,
             ): Kernel => new Kernel(
                 $router,
                 [
@@ -4259,6 +4317,8 @@ final class CoreServiceProvider implements ServiceProvider
                     CoreRoutes::SITE_IMAGE => $siteImage,
                     CoreRoutes::ADMIN_ATTACHMENTS => $attachmentsAdmin,
                     CoreRoutes::CALENDAR => $calendar,
+                    CoreRoutes::COMMUNITY_REQUEST => $communityRequest,
+                    CoreRoutes::COMMUNITY_REQUESTS => $communityRequests,
                     CoreRoutes::ADMIN_DASHBOARD => $adminDashboard,
                     CoreRoutes::ADMIN_UPDATES => $adminUpdates,
                     CoreRoutes::ADMIN_IMPORTS => $imports,
@@ -4470,6 +4530,8 @@ final class CoreServiceProvider implements ServiceProvider
                 new Lazy(AttachmentsAdminHandler::class),
                 new Lazy(CalendarHandler::class),
                 new Lazy(ThemeFileHandler::class),
+                new Lazy(CommunityRequestHandler::class),
+                new Lazy(CommunityRequestsHandler::class),
             ],
         );
     }
@@ -4555,6 +4617,15 @@ final class CoreServiceProvider implements ServiceProvider
             },
             // Theme API 1.3: features follow the site's published theme only.
             features: static fn(string $name): bool => $themeFeatures()->has($name),
+            requestUrl: static function () use ($request, $subjects, $themeFeatures, $urls): ?string {
+                if ($request->request === null || !$themeFeatures()->has(CommunityRequestHandler::FEATURE)) {
+                    return null;
+                }
+                $subject = $subjects()->of($request->request);
+
+                return $subject->userId !== null && $subject->allows(ForumRequests::PERMISSION)
+                    ? $urls->generate(CoreRoutes::COMMUNITY_REQUEST) : null;
+            },
         );
     }
 

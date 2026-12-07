@@ -1,0 +1,21 @@
+{# Suggest a community (2026-12-07, ADR-047). Context: title, name, description, reason, action, mine_url, csrf_field,
+   csrf_token, max_description, max_reason, error (translated or null). Only while a theme offers the feature. #}
+{% extends 'layouts/page.twig' %}
+
+{% block main_class %}{{ 'main-medium' }}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p>{{ t('forums.request.intro') }}</p>
+{% if error %}<p role="alert" class="panel panel-pad alert">{{ error }}</p>{% endif %}
+<form class="panel panel-pad community-request" method="post" action="{{ action|safe_url }}">
+<input type="hidden" name="{{ csrf_field }}" value="{{ csrf_token }}">
+<p><label for="request-title">{{ t('forums.request.name') }}</label>
+<input id="request-title" name="title" required maxlength="100" dir="auto" value="{{ name }}"></p>
+<p><label for="request-description">{{ t('forums.request.description') }}</label>
+<textarea id="request-description" name="description" rows="3" maxlength="{{ max_description }}" dir="auto">{{ description }}</textarea></p>
+<p><label for="request-reason">{{ t('forums.request.reason') }}</label>
+<textarea id="request-reason" name="reason" rows="4" maxlength="{{ max_reason }}" dir="auto">{{ reason }}</textarea></p>
+<p><button class="btn" type="submit">{{ t('forums.request.submit') }}</button></p>
+</form>
+<p><a href="{{ mine_url|safe_url }}">{{ t('forums.request.mine') }}</a></p>
+{% endblock %}
