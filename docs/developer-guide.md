@@ -55,7 +55,7 @@ A child theme's theme.json can inherit all default templates and assets. Add ove
 }
 ```
 
-## Writing a theme (theme API 1.2)
+## Writing a theme (theme API 1.3)
 
 A theme is a folder (shipped as a ZIP) under `themes/<id>/` with `theme.json`, optional `tokens.json`, Twig overrides
 in `views/`, files in `assets/` and messages in `translations/`. Themes are trusted Twig, CSS and JavaScript; they never
@@ -118,4 +118,16 @@ url, forum, forum_url, replies, views, solved and last_activity (a date or null)
 ```twig
 {% block thread_solution %}{% if solution %}<aside class="answer">{{ solution.html }}
 <a href="{{ solution.url }}">{{ t('theme.beacon.answer.go') }}</a></aside>{% endif %}{% endblock %}
+```
+
+**Theme features (1.3).** A theme can switch on core features that otherwise stay hidden, by listing them in
+`theme.json`: `"features": ["community_requests"]`. They are on only while the theme is the site's published theme (not
+in a preview, not for a member's own theme choice). Check one in a template with `theme_feature('community_requests')`.
+
+`community_requests` lets members suggest new communities; administrators approve them under Admin -> Forums ->
+Community requests, and approval opens an ordinary forum. `community_request_url()` is the "Suggest a community" page
+for the current visitor, or null when they cannot use it:
+
+```twig
+{% if community_request_url() %}<a class="btn" href="{{ community_request_url() }}">{{ t('theme.hive.suggest') }}</a>{% endif %}
 ```
