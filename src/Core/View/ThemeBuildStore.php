@@ -50,6 +50,7 @@ final readonly class ThemeBuildStore
         $fileNames = [];
         $messages = [];
         $settingsSchema = [];
+        $features = [];
         foreach (array_reverse($chain->themes) as $id) {
             $manifest = $catalog->manifest($id);
             if (version_compare(PHP_VERSION, $manifest->data['minimum_php'], '<')) {
@@ -74,6 +75,7 @@ final readonly class ThemeBuildStore
                     $messages[$locale][$key] = $text;
                 }
             }
+            $features = array_merge($features, $manifest->data['features']);
             if ($id === $theme) {
                 $settingsSchema = ThemeSettingsSchema::parse($manifest->data['settings'], $id);
             }
@@ -111,6 +113,12 @@ final readonly class ThemeBuildStore
         }
         if ($messages !== []) {
             $data['messages'] = $messages;
+        }
+        if ($features !== []) {
+            // Theme API 1.3: only themes with features get the key, so other builds keep their hash.
+            $features = array_values(array_unique($features));
+            sort($features);
+            $data['features'] = $features;
         }
         $hash = ThemeFiles::fingerprint($data);
         $final = $this->directory() . '/build-' . $hash;

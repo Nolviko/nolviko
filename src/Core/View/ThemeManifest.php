@@ -17,7 +17,7 @@ final readonly class ThemeManifest
     public const API = '1.1';
 
     private const KEYS = ['id', 'parent', 'version', 'engine', 'minimum_php', 'assets', 'slots', 'upstream',
-        'repository', 'requires', 'settings', 'translations'];
+        'repository', 'requires', 'settings', 'translations', 'features'];
 
     /** Locales a theme may ship messages for (theme API 1.1). */
     public const LOCALES = ['en', 'tr'];
@@ -37,7 +37,7 @@ final readonly class ThemeManifest
         }
         $data += ['parent' => null, 'version' => '1.0.0', 'engine' => self::ENGINE,
             'minimum_php' => '8.2.35', 'assets' => [], 'slots' => [], 'upstream' => [], 'settings' => [],
-            'translations' => []];
+            'translations' => [], 'features' => []];
         if (
             ($data['parent'] !== null && (!is_string($data['parent'])
                 || preg_match(ThemeChain::ID_PATTERN, $data['parent']) !== 1))
@@ -63,6 +63,8 @@ final readonly class ThemeManifest
         ) {
             throw new TemplateException('theme_manifest_invalid:' . $id);
         }
+        // Theme API 1.3: dormant core features the theme switches on (ThemeFeatures::KNOWN).
+        $data['features'] = ThemeFeatures::parse($data['features'], $id);
         foreach (['assets', 'slots', 'upstream'] as $key) {
             if (!is_array($data[$key]) || count($data[$key]) > 100) {
                 throw new TemplateException('theme_manifest_invalid:' . $id);

@@ -35,6 +35,7 @@ final class ThemeDataExtension extends AbstractExtension
      * @param (Closure(): DateTimeImmutable)|null $today
      * @param (Closure(int, bool): list<array<string, mixed>>)|null $popular Theme API 1.2: most read threads.
      * @param (Closure(int): list<array<string, mixed>>)|null $unanswered Theme API 1.2: unanswered questions.
+     * @param (Closure(string): bool)|null $features Theme API 1.3: whether the published theme switched a feature on.
      */
     public function __construct(
         private readonly Closure $events,
@@ -43,6 +44,7 @@ final class ThemeDataExtension extends AbstractExtension
         private readonly ?Closure $today = null,
         private readonly ?Closure $popular = null,
         private readonly ?Closure $unanswered = null,
+        private readonly ?Closure $features = null,
     ) {
     }
 
@@ -64,6 +66,8 @@ final class ThemeDataExtension extends AbstractExtension
             new TwigFunction('forum_stats', fn(): array => $this->memo['stats'] ??= ($this->stats)()),
             new TwigFunction('popular_threads', $this->popularThreads(...)),
             new TwigFunction('unanswered_threads', $this->unansweredThreads(...)),
+            new TwigFunction('theme_feature', fn(string $name): bool => $this->features !== null
+                && ($this->memo['feature.' . $name] ??= ($this->features)($name))),
         ];
     }
 

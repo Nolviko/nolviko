@@ -91,6 +91,7 @@ use Nolviko\Core\View\TemplateRenderer;
 use Nolviko\Core\View\ThemeArchive;
 use Nolviko\Core\View\ThemeBuildStore;
 use Nolviko\Core\View\ThemeDataExtension;
+use Nolviko\Core\View\ThemeFeatures;
 use Nolviko\Core\View\ThemeMessages;
 use Nolviko\Core\View\ThemePresentation;
 use Nolviko\Core\View\ThemeSettings;
@@ -724,6 +725,7 @@ final class CoreServiceProvider implements ServiceProvider
                 Closure $visibility,
                 Closure $calendarEvents,
                 Closure $memberProfiles,
+                Closure $themeFeatures,
             ): TemplateRenderer {
                 $selection = $presentation->selection();
                 // Theme API 1.1: settings are read only for a theme that declares some; they enter the cache key.
@@ -863,6 +865,7 @@ final class CoreServiceProvider implements ServiceProvider
                         $siteSettings,
                         $urls,
                         static fn(): Cache => $caches->namespace('theme-lists'),
+                        $themeFeatures,
                     ),
                 );
             },
@@ -872,7 +875,12 @@ final class CoreServiceProvider implements ServiceProvider
                 new Lazy(CommunityNotifications::class), new Lazy(PrivateConversations::class),
                 new Lazy(SiteSettings::class), new Lazy(AdminNotices::class), new Lazy(Connection::class),
                 ExtensionRegistry::class, new Lazy(ThemeSettings::class), new Lazy(ForumVisibility::class),
-                new Lazy(CalendarEvents::class), new Lazy(MemberProfiles::class)],
+                new Lazy(CalendarEvents::class), new Lazy(MemberProfiles::class), new Lazy(ThemeFeatures::class)],
+        );
+        $services->factory(
+            ThemeFeatures::class,
+            static fn(ThemeBuildStore $builds): ThemeFeatures => new ThemeFeatures($builds),
+            [ThemeBuildStore::class],
         );
         $services->factory(
             CalendarEvents::class,
@@ -4480,6 +4488,7 @@ final class CoreServiceProvider implements ServiceProvider
         Closure $siteSettings,
         Router $urls,
         Closure $lists,
+        Closure $themeFeatures,
     ): ThemeDataExtension {
         $scope = static function () use ($request, $subjects, $visibility): ?ForumScope {
             return $request->request === null ? null : $visibility()->readable($subjects()->of($request->request));
@@ -4544,6 +4553,8 @@ final class CoreServiceProvider implements ServiceProvider
                     $urls,
                 );
             },
+            // Theme API 1.3: features follow the site's published theme only.
+            features: static fn(string $name): bool => $themeFeatures()->has($name),
         );
     }
 
