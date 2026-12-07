@@ -44,7 +44,9 @@ final class PackageUpdates
         'nolviko/resources' => 'Nolviko/extension-resources',
     ];
 
-    public const OFFICIAL_THEMES = ['lumen' => 'Nolviko/theme-lumen', 'kolaj' => 'Nolviko/theme-kolaj'];
+    public const OFFICIAL_THEMES = ['lumen' => 'Nolviko/theme-lumen', 'kolaj' => 'Nolviko/theme-kolaj',
+        'lobby' => 'Nolviko/theme-lobby', 'beacon' => 'Nolviko/theme-beacon', 'agora' => 'Nolviko/theme-agora',
+        'hive' => 'Nolviko/theme-hive'];
 
     /** The repository a package declares, else the known one of an official package. */
     public static function extensionRepository(string $id, mixed $declared): ?string

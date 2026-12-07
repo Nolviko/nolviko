@@ -7,7 +7,7 @@ Upload a folder, open your site, follow the installer — no Composer, Node, cro
 [Extensions and themes](https://nolviko.com/extensions) · [Community forum](https://community.nolviko.com) ·
 [Releases](https://github.com/Nolviko/nolviko/releases)
 
-> **Status: release candidate (1.0.0-rc.3).** The current version is on the
+> **Status: release candidate (1.0.0-rc.4).** The current version is on the
 > [releases page](https://github.com/Nolviko/nolviko/releases) and at the bottom of every admin page.
 > Feature-complete for everyday communities and tested on MySQL, MariaDB and PostgreSQL. Keep backups and read the
 > [known limitations](#known-limitations).
@@ -82,8 +82,13 @@ Each has screenshots on [nolviko.com/extensions](https://nolviko.com/extensions)
 | [Similar threads](https://github.com/Nolviko/extension-similar) | Related threads at the end of a thread page |
 | [Lumen](https://github.com/Nolviko/theme-lumen) theme | Light, airy and modern |
 | [Kolaj](https://github.com/Nolviko/theme-kolaj) theme | Bold and colourful |
+| [Lobby](https://github.com/Nolviko/theme-lobby) theme | Gaming communities: event banner, forum tiles, player cards |
+| [Beacon](https://github.com/Nolviko/theme-beacon) theme | Support and help centres: search first, solved answers up front |
+| [Agora](https://github.com/Nolviko/theme-agora) theme | Discussion-first feed of cards |
+| [Hive](https://github.com/Nolviko/theme-hive) theme | Discussion feed with a community menu; members suggest communities |
 
-The newest extensions need Nolviko 1.0.0-rc.3 or later; the installer checks the version of every package.
+The newest extensions need Nolviko 1.0.0-rc.3 or later and the newest themes 1.0.0-rc.4 or later; the installer
+checks the version of every package.
 
 ## Requirements
 
