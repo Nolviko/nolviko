@@ -128,6 +128,7 @@ final class CommunityRequestPagesTest extends TestCase
 
         self::assertStringContainsString('name="title"', $html);
         self::assertStringContainsString('name="reason"', $html);
+        self::assertStringContainsString('<h1>Suggest a community</h1>', $html);
     }
 
     public function testSubmitShowsPendingInOwnList(): void

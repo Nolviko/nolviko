@@ -84,9 +84,11 @@ final class CommunityRequestHandler implements RouteHandler
     /** @param array{title: string, description: string, reason: string} $input */
     private function page(array $input, ?string $error): Response
     {
-        $html = $this->views->render('communities/request.twig', $input + [
+        $html = $this->views->render('communities/request.twig', [
             'title' => $this->translator->translate('forums.request.title'),
             'name' => $input['title'],
+            'description' => $input['description'],
+            'reason' => $input['reason'],
             'action' => $this->urls->generate(CoreRoutes::COMMUNITY_REQUEST),
             'mine_url' => $this->urls->generate(CoreRoutes::COMMUNITY_REQUESTS),
             'csrf_field' => CsrfTokens::FIELD,
