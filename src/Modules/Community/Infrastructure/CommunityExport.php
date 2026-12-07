@@ -38,6 +38,7 @@ final class CommunityExport
             'poll_ballots' => 'user_id, thread_id, created_at',
             'poll_votes' => 'user_id, thread_id, option_id',
             'thread_solutions' => 'user_id, thread_id, post_id, created_at',
+            'forum_requests' => 'user_id, title, description, reason, status, forum_id, note, created_at, decided_at',
             'member_notifications' => 'id, user_id, actor_id, kind, thread_id, post_id, read_at, created_at',
         ];
 

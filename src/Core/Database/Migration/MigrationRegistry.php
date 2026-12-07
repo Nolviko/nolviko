@@ -30,6 +30,7 @@ use Nolviko\Modules\Conversations\Infrastructure\ConversationReadsColumn;
 use Nolviko\Modules\Conversations\Infrastructure\ConversationsTable;
 use Nolviko\Modules\Forums\Infrastructure\ForumExtrasColumns;
 use Nolviko\Modules\Forums\Infrastructure\ForumQuestionMode;
+use Nolviko\Modules\Forums\Infrastructure\ForumRequestsTable;
 use Nolviko\Modules\Forums\Infrastructure\ForumsTable;
 use Nolviko\Modules\Forums\Infrastructure\ForumStatisticsTable;
 use Nolviko\Modules\Forums\Infrastructure\ForumSubscriptionsTable;
@@ -196,6 +197,8 @@ final class MigrationRegistry
             new CalendarTables(),
             new MediaInventoryIndex(),
             new ImportPrivateChains(),
+            // 2026-12-07 (ADR-047): community requests.
+            new ForumRequestsTable(),
         ]);
     }
 

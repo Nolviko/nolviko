@@ -54,6 +54,9 @@ final class PermissionCatalog
             PermissionDefinition::int('forum.post.flood_interval_seconds', 0, 3600, PermissionDefinition::LOWER),
             PermissionDefinition::enum('forum.post.approval', ['all', 'first_posts', 'none']),
             PermissionDefinition::bool('forum.post.report'),
+            // 2026-12-07 (ADR-047): propose a community; used only while a theme switches the feature on. Allowed by
+            // default (updates cannot seed rules); guests never reach the form, which needs an account.
+            new PermissionDefinition('forum.request', PermissionType::Bool, default: true),
             PermissionDefinition::bool('user.profile.view'),
             PermissionDefinition::bool('user.directory.view'),
             PermissionDefinition::bool('moderation.profile.manage'),

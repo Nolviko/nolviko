@@ -34,7 +34,8 @@ final class SiteSettings
         'limits.message_recipients' => '10',
         'membership.questions' => 'on', 'membership.birth_date' => 'off', 'membership.birthdays_list' => 'on',
         'membership.member_themes' => 'off', 'threads.prefix_required' => 'off',
-        'site.closed' => 'off', 'members.guest_list' => 'on', 'members.guest_online' => 'on'];
+        'site.closed' => 'off', 'members.guest_list' => 'on', 'members.guest_online' => 'on',
+        'communities.category' => '0', 'communities.monthly_limit' => '3'];
 
     /** Key => [type, limit] (string/email: max length, int: [min, max], enum: options). */
     public const KEYS = [
@@ -60,6 +61,9 @@ final class SiteSettings
         'mail.smtp_user' => ['string', 254],
         'mail.smtp_password' => ['sealed', 2048],
         'home.layout' => ['enum', self::HOME_LAYOUTS],
+        // 2026-12-07 (ADR-047): community requests; 0 = no category chosen yet.
+        'communities.category' => ['int', [0, 2147483647]],
+        'communities.monthly_limit' => ['int', [1, 20]],
         'appearance.accent' => ['enum', ['green', 'blue', 'yellow', 'red', 'purple']],
         'announcement.text' => ['string', 300],
         'api.enabled' => ['enum', ['on', 'off']],
