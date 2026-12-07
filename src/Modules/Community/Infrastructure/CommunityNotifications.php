@@ -81,7 +81,10 @@ final class CommunityNotifications
                 . '(b.user_id = n.user_id AND b.target_id = n.actor_id) '
                 . 'OR (b.target_id = n.user_id AND b.user_id = n.actor_id)) AND ('
                 . "(n.kind = 'follow' AND ? = 1 AND (profile.user_id IS NULL "
-                . "OR profile.visibility IN ('everyone', 'members'))) OR (n.thread_id IS NOT NULL "
+                . "OR profile.visibility IN ('everyone', 'members'))) "
+                // 2026-12-07 (ADR-047): decisions on the member's own community request, no thread involved.
+                . "OR (n.kind IN ('community_ok', 'community_no') AND n.thread_id IS NULL) "
+                . "OR (n.thread_id IS NOT NULL "
                 . "AND t.status = 'visible' AND t.deleted_at IS NULL AND t.moved_to_thread_id IS NULL AND " . $where
                 . " AND (n.post_id IS NULL OR (p.status = 'visible' AND p.deleted_at IS NULL "
                 . 'AND p.thread_id = n.thread_id)))) ',
